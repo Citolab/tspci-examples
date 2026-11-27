@@ -283,6 +283,17 @@ export const TwoInstances: Story = {
   },
 };
 
+/** Oslo on 21 June at 10:00 UTC, the 3D view on the Earth (example.png). */
+export const Example: Story = {
+  args: { width: 960, state: JSON.stringify({ state: { setting: { day: 172, minutes: 600, place: "oslo" }, moved: true, tried: [] }, log: [] }) },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    await userEvent.click(canvas.getByRole("radio", { name: "Earth" }));
+    expect(canvas.getByRole("img", { name: /^The sun's path through the sky in Oslo on 21 June/ })).toBeInTheDocument();
+    expect(canvas.getByTestId("info-length")).toHaveTextContent("18 h 50 min");
+  },
+};
+
 // --- Authoring mode: what an authoring system shows the item author (getAuthoringInstance)
 
 export const AuthoringMode: StoryObj<AuthoringArgs> = {

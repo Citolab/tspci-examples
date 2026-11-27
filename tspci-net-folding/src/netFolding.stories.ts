@@ -382,6 +382,16 @@ export const TwoInstances: Story = {
   },
 };
 
+/** Which faces touch orange: blue and green chosen, the net folded two thirds of the way: the picture in the README (example.png). */
+export const Example: Story = {
+  args: { width: 860, properties: { puzzle: puzzle("adjacent") }, state: JSON.stringify({ state: { faces: [], chosen: ["f1", "f3"], labels: {} }, log: [] }) },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    expect(canvas.getByRole("checkbox", { name: "Face 3, green" })).toHaveAttribute("aria-checked", "true");
+    expect(await slide(canvas, 65)).toHaveAttribute("aria-valuetext", "65% folded");
+  },
+};
+
 // --- Authoring mode: what an authoring system shows the item author (getAuthoringInstance)
 
 /** The authoring mode, as an authoring system shows it after "Draw the nets…". */

@@ -5,12 +5,15 @@
 // a shape and not only a colour. Explode moves the parts apart; the cut-away removes one side of the model (a
 // clipping plane that turns with the model). Renders on demand. Without WebGL the constructor throws and the caller
 // shows the list only. dispose() frees the WebGL context; so does taking the canvas out of the page.
+// Light from the sky, a lamp in front and one behind show the shapes; glass and moist parts (the cornea, the lens,
+// the white of the eye) get a highlight; a soft shadow lies under the model. No tone mapping: the colours of the parts
+// are those of models.ts.
 import {
-  AmbientLight,
   BackSide,
   Box3,
   BoxGeometry,
   BufferGeometry,
+  CanvasTexture,
   CapsuleGeometry,
   CatmullRomCurve3,
   Color,
@@ -19,18 +22,23 @@ import {
   DoubleSide,
   Euler,
   Group,
+  HemisphereLight,
   LatheGeometry,
   Material,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
   Plane,
+  PlaneGeometry,
   Quaternion,
   Raycaster,
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  SRGBColorSpace,
+  Texture,
   TorusGeometry,
   TubeGeometry,
   Vector2,
@@ -83,27 +91,106 @@ const outlineMaterial = (color: Color, thickness: number) =>
     clipping: true,
   });
 
+/** The shadow under the model: a soft dark spot. Its own shader, so the cut-away plane does not cut it. */
+const shadowMaterial = () =>
+  new ShaderMaterial({
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec2 vUv;
+      void main() {
+        float d = length(vUv - 0.5) * 2.0;
+        float a = 0.3 * pow(1.0 - smoothstep(0.0, 1.0, d), 1.6);
+        gl_FragColor = vec4(0.06, 0.09, 0.16, a);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+  });
+
+/**
+ * The iris: fibres from the pupil to the rim, darker at the rim and around the pupil, in the part's own colour. For
+ * the ring of geometryOf: v runs over the back (pupil to rim), the rim, the front (rim to pupil) and the pupil's edge.
+ */
+const irisTexture = (color: string): Texture => {
+  const base = new Color(color);
+  const shade = (to: number, by: number) => `#${base.clone().lerp(new Color(to), by).getHexString()}`;
+  const W = 1024, H = 64;
+  // a strip: the angle along x, the rim at the top and the pupil at the bottom
+  const strip = document.createElement("canvas");
+  strip.width = W;
+  strip.height = H;
+  const g = strip.getContext("2d");
+  if (g) {
+    const fall = g.createLinearGradient(0, 0, 0, H);
+    fall.addColorStop(0, shade(0x0b1f3a, 0.72));
+    fall.addColorStop(0.16, shade(0x0b1f3a, 0.3));
+    fall.addColorStop(0.45, shade(0xffffff, 0.08));
+    fall.addColorStop(0.72, shade(0xffffff, 0.34));
+    fall.addColorStop(0.9, shade(0xc9a45c, 0.3));
+    fall.addColorStop(1, shade(0x0b1f3a, 0.55));
+    g.fillStyle = fall;
+    g.fillRect(0, 0, W, H);
+    // the fibres: the same every time (no Math.random)
+    let seed = 20240;
+    const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 260; i++) {
+      const x = random() * W, light = random() > 0.45;
+      g.strokeStyle = light ? `rgba(255,255,255,${0.1 + random() * 0.22})` : `rgba(8,24,48,${0.1 + random() * 0.25})`;
+      g.lineWidth = 1 + random() * 2.5;
+      g.beginPath();
+      g.moveTo(x, H * (0.1 + random() * 0.15));
+      g.lineTo(x + (random() - 0.5) * 6, H * (0.8 + random() * 0.18));
+      g.stroke();
+    }
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = 4 * H;
+  const c = canvas.getContext("2d");
+  if (c) {
+    c.fillStyle = shade(0x0b1f3a, 0.55);
+    c.fillRect(0, 0, W, H); // the pupil's edge
+    c.save();
+    c.translate(0, 2 * H);
+    c.scale(1, -1);
+    c.drawImage(strip, 0, 0); // the front: the pupil at the top of this band
+    c.restore();
+    c.fillStyle = shade(0x0b1f3a, 0.72);
+    c.fillRect(0, 2 * H, W, H); // the rim
+    c.drawImage(strip, 0, 3 * H); // the back
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+};
+
 const geometryOf = (piece: Piece): BufferGeometry => {
   const s = piece.shape;
   switch (s.kind) {
     case "sphere":
-      return new SphereGeometry(s.r, 40, 28, 0, Math.PI * 2, s.theta?.[0] ?? 0, s.theta?.[1] ?? Math.PI);
+      return new SphereGeometry(s.r, 56, 40, 0, Math.PI * 2, s.theta?.[0] ?? 0, s.theta?.[1] ?? Math.PI);
     case "cylinder":
-      return new CylinderGeometry(s.r2 ?? s.r, s.r, s.h, 32);
+      return new CylinderGeometry(s.r2 ?? s.r, s.r, s.h, 48);
     case "capsule":
-      return new CapsuleGeometry(s.r, s.length, 6, 16);
+      return new CapsuleGeometry(s.r, s.length, 10, 24);
     case "box":
       return new BoxGeometry(...s.size);
     case "torus":
-      return new TorusGeometry(s.r, s.tube, 14, 72);
+      return new TorusGeometry(s.r, s.tube, 18, 96);
     case "ring": {
       const h = s.thick / 2;
-      return new LatheGeometry([new Vector2(s.inner, -h), new Vector2(s.outer, -h), new Vector2(s.outer, h), new Vector2(s.inner, h), new Vector2(s.inner, -h)], 64);
+      return new LatheGeometry([new Vector2(s.inner, -h), new Vector2(s.outer, -h), new Vector2(s.outer, h), new Vector2(s.inner, h), new Vector2(s.inner, -h)], 96);
     }
     case "rod":
       return new CylinderGeometry(s.r, s.r, new Vector3(...s.from).distanceTo(new Vector3(...s.to)), 12);
     case "path":
-      return new TubeGeometry(new CatmullRomCurve3(s.points.map((p) => new Vector3(...p)), !!s.closed, "catmullrom", 0.5), s.closed ? 120 : 48, s.r, 8, !!s.closed);
+      return new TubeGeometry(new CatmullRomCurve3(s.points.map((p) => new Vector3(...p)), !!s.closed, "catmullrom", 0.5), s.closed ? 120 : 48, s.r, 12, !!s.closed);
   }
 };
 
@@ -131,6 +218,8 @@ export class HotspotScene {
   private parts = new Map<string, PartView>();
   private geometries: BufferGeometry[] = [];
   private materials: Material[] = [];
+  private textures: Texture[] = [];
+  private shadow = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMaterial());
   private hullMaterials = { hover: outlineMaterial(COLORS.hover, THIN), chosen: outlineMaterial(COLORS.chosen, THICK), both: outlineMaterial(COLORS.hover, THICK) };
   private view = new Quaternion();
   private radius = 1.5;
@@ -168,13 +257,16 @@ export class HotspotScene {
     canvas.setAttribute("aria-hidden", "true");
     host.appendChild(canvas);
 
-    this.scene.add(new AmbientLight(0xffffff, 1.3));
+    this.scene.add(new HemisphereLight(0xffffff, 0xb3bccb, 1.5));
     const key = new DirectionalLight(0xffffff, 2.1);
     key.position.set(3, 5, 8);
-    const rim = new DirectionalLight(0xffffff, 0.8);
-    rim.position.set(-6, -2, -5);
+    const rim = new DirectionalLight(0xffffff, 0.9); // from behind: an edge of light on the dark side
+    rim.position.set(-6, 2, -5);
     this.root.add(this.content);
-    this.scene.add(key, rim, this.root);
+    this.shadow.renderOrder = -5;
+    this.shadow.raycast = () => {};
+    this.shadow.visible = false;
+    this.scene.add(key, rim, this.shadow, this.root);
 
     canvas.addEventListener("pointerdown", this.pointerDown);
     canvas.addEventListener("pointermove", this.pointerMove);
@@ -198,8 +290,10 @@ export class HotspotScene {
     this.parts.clear();
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
+    this.textures.forEach((t) => t.dispose());
     this.geometries = [];
     this.materials = [];
+    this.textures = [];
   }
 
   private addHulls(view: PartView) {
@@ -219,9 +313,17 @@ export class HotspotScene {
     for (const def of model.parts) {
       const group = new Group();
       const opacity = def.opacity ?? 1;
-      const material = new MeshStandardMaterial({
-        color: def.color, roughness: 0.55, metalness: 0.05, side: DoubleSide, transparent: opacity < 1, opacity, depthWrite: opacity >= 0.6,
-      });
+      const common = { color: def.color, metalness: 0, side: DoubleSide, transparent: opacity < 1, opacity, depthWrite: opacity >= 0.6 };
+      const material =
+        def.finish === "glass" ? new MeshPhysicalMaterial({ ...common, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.06 })
+        : def.finish === "gloss" ? new MeshPhysicalMaterial({ ...common, roughness: 0.45, clearcoat: 0.7, clearcoatRoughness: 0.22 })
+        : new MeshStandardMaterial({ ...common, roughness: 0.6 });
+      if (def.pattern === "iris") {
+        // the drawing carries the colour
+        material.map = irisTexture(def.color);
+        material.color.set(0xffffff);
+        this.textures.push(material.map);
+      }
       this.materials.push(material);
       const meshes = def.pieces.map((piece) => {
         const geometry = geometryOf(piece);
@@ -234,7 +336,7 @@ export class HotspotScene {
         return mesh;
       });
       group.updateMatrixWorld(true);
-      const anchor = new Box3().setFromObject(meshes[0]).getCenter(new Vector3());
+      const anchor = def.anchor ? new Vector3(...def.anchor) : new Box3().setFromObject(meshes[0]).getCenter(new Vector3());
       const view: PartView = { id: def.id, group, meshes, hulls: [], explode: new Vector3(...def.explode), anchor, opacity, volume: !!def.volume };
       this.addHulls(view);
       this.parts.set(def.id, view);
@@ -434,10 +536,22 @@ export class HotspotScene {
     this.renderer.clippingPlanes = this.cutBy > 0 ? [this.plane] : [];
   }
 
+  /** The shadow lies under the model as it is turned and pulled apart now. */
+  private placeShadow() {
+    this.shadow.visible = this.parts.size > 0;
+    if (!this.parts.size) return;
+    const box = new Box3().setFromObject(this.content);
+    if (box.isEmpty()) return;
+    const size = box.getSize(new Vector3()), centre = box.getCenter(new Vector3());
+    this.shadow.position.set(centre.x, box.min.y - this.radius * 0.05, centre.z);
+    this.shadow.scale.set(Math.max(0.6, size.x * 1.35), 1, Math.max(0.6, size.z * 1.35));
+  }
+
   private draw() {
     if (this.disposed) return;
     if (!this.renderer.domElement.isConnected && this.parts.size) return this.dispose();
     this.updatePlane();
+    this.placeShadow();
     this.renderer.render(this.scene, this.camera);
     this.onDraw();
   }
@@ -548,7 +662,8 @@ export class HotspotScene {
     if (!p || this.hidden.has(id)) return null;
     p.group.updateMatrixWorld(true);
     const v = p.anchor.clone().applyMatrix4(p.group.matrixWorld);
-    if (this.cutBy > 0 && this.plane.distanceToPoint(v) < 0) return null;
+    // a point in the plane of the cut itself stays (rounding must not decide)
+    if (this.cutBy > 0 && this.plane.distanceToPoint(v) < -1e-6) return null;
     v.project(this.camera);
     if (v.z > 1) return null;
     return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight };
@@ -655,6 +770,8 @@ export class HotspotScene {
     this.observer.disconnect();
     this.clear();
     Object.values(this.hullMaterials).forEach((m) => m.dispose());
+    this.shadow.geometry.dispose();
+    this.shadow.material.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

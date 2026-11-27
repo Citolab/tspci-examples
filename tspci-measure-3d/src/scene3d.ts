@@ -2,10 +2,13 @@
 // measurements as dimension lines with labels. Mouse, touch and the keyboard turn and zoom the camera (OrbitControls
 // and turn()/zoom()); a click picks a point or a face by raycasting and snaps to the nearest vertex, midpoint or
 // centre. It renders on demand, not in a loop. Without WebGL the constructor throws and the lists do the measuring.
+// Light: a sky light for the shape of things, a sun from the right that casts soft shadows (the ladder on the wall,
+// every object on the ground) and a fill light from the viewer's side. The floor grid fades out towards its edge.
 import {
-  AmbientLight, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, GridHelper,
-  Group, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
-  PerspectiveCamera, Quaternion, Raycaster, Scene, SphereGeometry, Spherical, Vector2, Vector3, WebGLRenderer,
+  BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight,
+  LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFSoftShadowMap,
+  PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, ShadowMaterial, SphereGeometry, Spherical, Vector2, Vector3,
+  WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Built, ObjectType, Point, Vec3, add, cross, length, nearestOnScreen, scale, sub } from "./geometry";
@@ -32,9 +35,11 @@ const TYPE_COLOURS: Record<ObjectType, number> = {
   prism: 0xeab9a8,
   cylinder: 0xa9dccb,
   stairs: 0xd6cfe9,
-  ladder: 0x9a6a3c,
+  ladder: 0xb07a45,
 };
-const BACKDROP = 0xe4e7ec;
+const BACKDROP = 0xe9e6e0; // a plastered wall
+// the sun stands to the right of where the camera starts: the faces in sight are lit, the shadows fall to the left
+const SUN = new Vector3(0.7, 0.9, 0.3).normalize();
 
 export type ViewOptions = {
   showPointLabels: boolean;
@@ -48,6 +53,7 @@ export class MeasureScene {
   private scene = new Scene();
   private camera = new PerspectiveCamera(40, 1.6, 0.01, 1000);
   private controls: OrbitControls;
+  private sun = new DirectionalLight(0xffffff, 1.9);
   private world = new Group();
   private measures = new Group();
   private hover = new Group();
@@ -70,6 +76,8 @@ export class MeasureScene {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.setClearColor(0x000000, 0);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
     const canvas = this.renderer.domElement;
     canvas.style.display = "block";
     canvas.style.width = "100%";
@@ -82,13 +90,16 @@ export class MeasureScene {
     this.overlay.setAttribute("aria-hidden", "true");
     host.appendChild(this.overlay);
 
-    this.scene.add(new AmbientLight(0xffffff, 1.5));
-    const sun = new DirectionalLight(0xffffff, 1.6);
-    sun.position.set(4, 9, 6);
-    this.scene.add(sun);
-    const fill = new DirectionalLight(0xffffff, 0.5);
-    fill.position.set(-6, 3, -4);
-    this.scene.add(fill);
+    this.scene.add(new HemisphereLight(0xffffff, 0xb8c0cc, 1.6));
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.scene.add(this.sun, this.sun.target);
+    const fill = new DirectionalLight(0xffffff, 0.4); // on the faces the sun hardly reaches
+    fill.position.set(-3, 3, 6);
+    const back = new DirectionalLight(0xffffff, 0.55); // and on the far side, for when the view is turned round
+    back.position.set(-4, 2, -6);
+    this.scene.add(fill, back);
     this.scene.add(this.world, this.measures, this.hover);
 
     this.controls = new OrbitControls(this.camera, canvas);
@@ -144,9 +155,23 @@ export class MeasureScene {
     this.meshes = [];
     const r = built.radius;
 
-    const grid = new GridHelper(Math.ceil(r * 5), Math.ceil(r * 5) * 2, 0xb6c2d1, 0xdde3ea);
-    grid.position.set(built.centre[0], -0.001, built.centre[2]);
-    this.world.add(grid);
+    // the sun and its shadows, fitted to the scene
+    const middle = new Vector3(built.centre[0], 0, built.centre[2]);
+    this.sun.target.position.copy(middle);
+    this.sun.position.copy(middle).addScaledVector(SUN, r * 5);
+    this.sun.shadow.normalBias = r * 0.004;
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -r * 2.4;
+    sc.right = sc.top = r * 2.4;
+    sc.near = r * 0.5;
+    sc.far = r * 10;
+    sc.updateProjectionMatrix();
+    const ground = new Mesh(new PlaneGeometry(r * 12, r * 12).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.2 }));
+    ground.position.copy(middle).setY(-0.002);
+    ground.receiveShadow = true;
+    ground.raycast = () => {};
+    this.world.add(ground);
+    this.world.add(this.grid(Math.ceil(r * 5), middle));
 
     for (const m of built.meshes) {
       const o = built.objects.find((x) => x.id === m.object);
@@ -155,9 +180,10 @@ export class MeasureScene {
       geometry.computeVertexNormals();
       const colour = o.measurable ? TYPE_COLOURS[o.type] : BACKDROP;
       const mesh = new Mesh(geometry, new MeshStandardMaterial({
-        color: colour, roughness: 0.85, metalness: 0, side: o.type === "ladder" ? DoubleSide : undefined,
+        color: colour, roughness: o.measurable ? 0.7 : 0.95, metalness: 0, side: o.type === "ladder" ? DoubleSide : undefined,
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
       }));
+      mesh.castShadow = mesh.receiveShadow = true;
       mesh.userData = { object: m.object, faceOf: m.faceOf, measurable: o.measurable };
       this.meshes.push(mesh);
       this.world.add(mesh);
@@ -197,6 +223,30 @@ export class MeasureScene {
       if (pending.length > 1) for (let i = 1; i < pending.length; i++) this.measures.add(this.tube(pending[i - 1], pending[i], r * 0.004, pendingColour));
     }
     this.requestRender();
+  }
+
+  /** The floor grid, two lines to a unit as before, fading out towards its edge so that it does not run to the horizon. */
+  private grid(size: number, middle: Vector3) {
+    const half = size / 2, step = 0.5;
+    const positions: number[] = [], colours: number[] = [];
+    const alpha = (x: number, z: number) => {
+      const t = Math.min(1, Math.max(0, (Math.hypot(x, z) / half - 0.3) / 0.7));
+      return 0.8 * (1 - t * t * (3 - 2 * t));
+    };
+    const piece = (x1: number, z1: number, x2: number, z2: number) => {
+      positions.push(x1, 0, z1, x2, 0, z2);
+      colours.push(0.58, 0.64, 0.72, alpha(x1, z1), 0.58, 0.64, 0.72, alpha(x2, z2));
+    };
+    for (let a = -half; a <= half + 1e-9; a += step) for (let b = -half; b < half - 1e-9; b += step) {
+      piece(a, b, a, b + step);
+      piece(b, a, b + step, a);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+    g.setAttribute("color", new BufferAttribute(new Float32Array(colours), 4));
+    const lines = new LineSegments(g, new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+    lines.position.copy(middle).setY(-0.001);
+    return lines;
   }
 
   // ---- the camera

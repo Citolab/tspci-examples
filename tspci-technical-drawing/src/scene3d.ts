@@ -1,37 +1,46 @@
 // The 3D picture: one workpiece (or a row of them to choose from) as a mesh with its edges, an arrow on the ground
 // that shows the front, and a camera that turns around it. Without WebGL the constructor throws and the picture in SVG
 // (fallback.tsx) takes over. Rendered on demand: nothing moves unless the candidate turns it.
+// The workpiece is machined metal: it mirrors a plain room (an environment map), a sun from the right casts soft
+// shadows in its slots and on the ground, and the edges stay drawn as dark lines.
 import {
-  AmbientLight,
   BufferGeometry,
   CanvasTexture,
   Color,
   DirectionalLight,
   Float32BufferAttribute,
   Group,
+  HemisphereLight,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PCFSoftShadowMap,
   PerspectiveCamera,
+  PlaneGeometry,
+  PMREMGenerator,
   Raycaster,
   RingGeometry,
   Scene,
+  ShadowMaterial,
   Shape,
   ShapeGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
+  Texture,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { solidPolygons, triangles, creaseEdges } from "./csg";
 import { Feature, arrange, boundsOf, inside, primitivesOf } from "./model";
 
 export type Camera = { yaw: number; pitch: number; zoom: number };
 export const DEFAULT_CAMERA: Camera = { yaw: -35, pitch: 25, zoom: 1 };
+const METAL = 0xcdd4dd, CHOSEN = 0xa9c4f0;
 
 /** Model coordinates (x right, y back, z up) to three.js (y up, z towards the viewer). */
 const world = (x: number, y: number, z: number) => new Vector3(x, z, -y);
@@ -67,12 +76,15 @@ export class ModelScene {
   private view: Camera = DEFAULT_CAMERA;
   private observer: ResizeObserver;
   private disposed = false;
+  private environment: Texture | null = null;
 
   constructor(private host: HTMLElement, workpieces: Feature[][], labels: string[], frontLabel: string) {
     // throws without WebGL: the caller shows the picture in SVG
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.setClearColor(0x000000, 0);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
     const canvas = this.renderer.domElement;
     canvas.style.display = "block";
     canvas.style.width = "100%";
@@ -81,12 +93,23 @@ export class ModelScene {
     canvas.setAttribute("aria-hidden", "true");
     host.appendChild(canvas);
 
-    this.scene.add(new AmbientLight(0xffffff, 1.5));
-    const key = new DirectionalLight(0xffffff, 1.6);
-    key.position.set(-0.6, 1.4, 1.0).multiplyScalar(500);
-    this.scene.add(key);
-    const fill = new DirectionalLight(0xffffff, 0.6);
-    fill.position.set(1, 0.4, -0.8).multiplyScalar(500);
+    // what the metal mirrors: a plain room with a few lamps
+    const pmrem = new PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.environment = pmrem.fromScene(room, 0.04).texture;
+    this.scene.environment = this.environment;
+    this.scene.environmentIntensity = 0.55;
+    room.dispose();
+    pmrem.dispose();
+    this.scene.add(new HemisphereLight(0xffffff, 0xb4bcc8, 0.8));
+    // from the right of where the camera starts: the top is the lightest, then the front, then the left side
+    const key = new DirectionalLight(0xffffff, 1.5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.bias = -0.0004;
+    this.scene.add(key, key.target);
+    const fill = new DirectionalLight(0xffffff, 0.8);
+    fill.position.set(-1, 0.5, 0.6).multiplyScalar(500);
     this.scene.add(fill);
 
     const sizes = workpieces.map((f) => boundsOf(f));
@@ -104,7 +127,8 @@ export class ModelScene {
       const geometry = new BufferGeometry();
       geometry.setAttribute("position", new Float32BufferAttribute(positions.flatMap((_, k) => (k % 3 === 0 ? [positions[k], positions[k + 2], -positions[k + 1]] : [])), 3));
       geometry.setAttribute("normal", new Float32BufferAttribute(normals.flatMap((_, k) => (k % 3 === 0 ? [normals[k], normals[k + 2], -normals[k + 1]] : [])), 3));
-      const mesh = new Mesh(geometry, new MeshStandardMaterial({ color: 0xd6dde6, roughness: 0.7, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+      const mesh = new Mesh(geometry, new MeshStandardMaterial({ color: METAL, roughness: 0.42, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+      mesh.castShadow = mesh.receiveShadow = true;
       mesh.userData.index = i;
       group.add(mesh);
       this.models.push(mesh);
@@ -116,10 +140,14 @@ export class ModelScene {
       // the front: an arrow on the ground in front of the workpiece, pointing at the viewer of the front view
       const w = b.max[0] - b.min[0], d = b.max[1] - b.min[1];
       const s = span * 0.09;
-      const arrow = new Shape();
-      arrow.moveTo(-s, 0);
+      const arrow = new Shape(); // a shaft and a head: an arrow, not just a triangle
+      arrow.moveTo(-0.32 * s, 0.75 * s);
+      arrow.lineTo(0.32 * s, 0.75 * s);
+      arrow.lineTo(0.32 * s, 0);
       arrow.lineTo(s, 0);
       arrow.lineTo(0, -1.4 * s);
+      arrow.lineTo(-s, 0);
+      arrow.lineTo(-0.32 * s, 0);
       arrow.closePath();
       const arrowMesh = new Mesh(new ShapeGeometry(arrow), new MeshBasicMaterial({ color: 0x0f766e }));
       arrowMesh.rotation.x = -Math.PI / 2;
@@ -151,6 +179,22 @@ export class ModelScene {
     this.centre.addVectors(lo, hi).multiplyScalar(0.5);
     this.radius = lo.distanceTo(hi) / 2;
 
+    // the sun and its shadows, fitted to the row; the ground only shows the shadows
+    const r = this.radius;
+    key.target.position.copy(this.centre);
+    key.position.copy(this.centre).addScaledVector(new Vector3(0.8, 1.3, 0.55).normalize(), r * 4);
+    key.shadow.normalBias = r * 0.004;
+    const sc = key.shadow.camera;
+    sc.left = sc.bottom = -r * 1.6;
+    sc.right = sc.top = r * 1.6;
+    sc.near = r;
+    sc.far = r * 8;
+    sc.updateProjectionMatrix();
+    const ground = new Mesh(new PlaneGeometry(r * 12, r * 12).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.22 }));
+    ground.position.set(this.centre.x, lo.y - 0.5, this.centre.z);
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
@@ -167,7 +211,7 @@ export class ModelScene {
 
   setSelected(index: number | null) {
     this.plates.forEach((p, i) => (p.visible = i === index));
-    this.models.forEach((m, i) => ((m.material as MeshStandardMaterial).color = new Color(i === index ? 0xbfd3f2 : 0xd6dde6)));
+    this.models.forEach((m, i) => ((m.material as MeshStandardMaterial).color = new Color(i === index ? CHOSEN : METAL)));
     this.draw();
   }
 
@@ -220,6 +264,7 @@ export class ModelScene {
       material?.map?.dispose();
       material?.dispose?.();
     });
+    this.environment?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

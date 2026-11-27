@@ -344,6 +344,31 @@ export const ViewControls: Story = {
   },
 };
 
+/** The ladder, the crate's space diagonal and its front measured, the answer typed (example.png). */
+export const Example: Story = {
+  args: {
+    width: 860,
+    state: JSON.stringify({
+      state: {
+        measurements: [
+          { tool: "tape", points: [{ id: "ladder.v0" }, { id: "ladder.v3" }] },
+          { tool: "tape", points: [{ id: "crate.v0" }, { id: "crate.v6" }] },
+          { tool: "area", face: "crate.f2" },
+        ],
+        answer: "3.42",
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const { canvas, pci } = await openPci(canvasElement);
+    expect(measurements(canvas)).toEqual(["AD = 3.42 m", "EK = 1.56 m", "area of EFJI = 0.72 m²"]);
+    expect(pci.getResponse()).toEqual({ base: { float: 3.42 } });
+    // a little higher and further away than the start view: the whole wall in view (no scene without WebGL)
+    pci.scene3d()?.turn(0, 15);
+    pci.scene3d()?.zoom(1.25);
+  },
+};
+
 export const AuthoringMode: StoryObj<AuthoringArgs> = {
   render: (args) => mountAuthoring(pci, args),
   args: { language: "en", width: 1100 },

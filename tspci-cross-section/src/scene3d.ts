@@ -2,11 +2,14 @@
 // cross-section face hatched, the plane with three handles (an arrow to move it, a ball to tilt it, a block to turn it)
 // and the corner letters. Orbit with mouse, touch (one finger turns, two pinch) and keyboard (arrows, + and −, Home).
 // Handles and edges are picked by raycasting. Renders on demand. Without WebGL the constructor throws.
+// Light: a sky light and a sun from the left, so every face of the solid has its own shade and a round solid looks
+// round; the part of the solid that is shown casts a soft shadow on the ground it stands on. No tone mapping: the
+// blue of the plane and the orange of the section stay the Okabe-Ito colours.
 import {
-  AmbientLight, BoxGeometry, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
-  Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, LineSegments, Material, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, Object3D, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, RepeatWrapping, Scene, SphereGeometry, Sprite,
-  SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  BackSide, BoxGeometry, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
+  Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial, LineLoop, LineSegments, Material, Matrix4, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, Object3D, PCFSoftShadowMap, PerspectiveCamera, Plane, PlaneGeometry, Raycaster, RepeatWrapping, Scene,
+  ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import type { EdgePoint, Model, PlaneParams, Section, Vec } from "./geometry";
 import { add, dot, normalOf, planeAxes, planeOf, scale, sub } from "./geometry";
@@ -34,6 +37,8 @@ const PLANE = 0x0072b2;
 const SECTION = 0xe69f00;
 const POINT = 0xd55e00;
 const EDGE = 0x1e293b;
+// the sun stands to the left of where the camera starts: the shadow falls to the right, in sight
+const SUN = new Vector3(-0.45, 0.85, 0.5).normalize();
 
 const v3 = (v: Vec) => new Vector3(v[0], v[1], v[2]);
 
@@ -102,6 +107,7 @@ export class CrossSectionScene {
   private upperMat: MeshStandardMaterial;
   private lowerEdges: LineBasicMaterial;
   private upperEdges: LineBasicMaterial;
+  private sun = new DirectionalLight(0xffffff, 1.7);
   private hatch = hatchTexture();
   private yaw = 0.6;
   private pitch = 0.45;
@@ -119,6 +125,8 @@ export class CrossSectionScene {
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.localClippingEnabled = true;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
     const canvas = this.renderer.domElement;
     canvas.style.display = "block";
     canvas.style.width = "100%";
@@ -127,17 +135,18 @@ export class CrossSectionScene {
     canvas.setAttribute("aria-hidden", "true");
     host.appendChild(canvas);
 
-    this.scene.add(new AmbientLight(0xffffff, 1.4));
-    const sun = new DirectionalLight(0xffffff, 1.6);
-    sun.position.set(4, 10, 7);
-    this.scene.add(sun);
-    const fill = new DirectionalLight(0xffffff, 0.5);
-    fill.position.set(-6, 3, -4);
+    this.scene.add(new HemisphereLight(0xffffff, 0xb8c0cc, 1.45));
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.bias = -0.0004;
+    this.scene.add(this.sun, this.sun.target);
+    const fill = new DirectionalLight(0xffffff, 0.5); // on the faces the sun does not reach
+    fill.position.set(6, 3, 2);
     this.scene.add(fill);
 
     const solidMat = (opacity: number, plane: Plane) =>
       new MeshStandardMaterial({
-        color: SOLID, roughness: 0.75, metalness: 0, side: DoubleSide, clippingPlanes: [plane], transparent: opacity < 1, opacity,
+        color: SOLID, roughness: 0.75, metalness: 0, side: DoubleSide, clippingPlanes: [plane], clipShadows: true, transparent: opacity < 1, opacity,
         depthWrite: opacity === 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
       });
     this.lowerMat = solidMat(1, this.clipBelow);
@@ -181,7 +190,26 @@ export class CrossSectionScene {
       geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
       geometry.computeVertexNormals();
     }
-    this.solid.add(new Mesh(geometry, this.lowerMat), new Mesh(geometry, this.upperMat));
+    const lower = new Mesh(geometry, this.lowerMat), upper = new Mesh(geometry, this.upperMat);
+    lower.castShadow = upper.castShadow = true; // a hidden part casts none: its material is not visible
+    this.solid.add(lower, upper);
+    // the ground under the solid only shows its shadow
+    const R = model.radius;
+    const floor = model.vertices.length ? Math.min(...model.vertices.map((v) => v[1])) : 0;
+    const ground = new Mesh(new PlaneGeometry(R * 12, R * 12).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.16 }));
+    ground.position.set(model.center[0], floor - R * 0.002, model.center[2]);
+    ground.receiveShadow = true;
+    this.solid.add(ground);
+    const C = v3(model.center);
+    this.sun.target.position.copy(C);
+    this.sun.position.copy(C).addScaledVector(SUN, R * 5);
+    this.sun.shadow.normalBias = R * 0.004;
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -R * 2.2;
+    sc.right = sc.top = R * 2.2;
+    sc.near = R;
+    sc.far = R * 10;
+    sc.updateProjectionMatrix();
 
     // edges: the polyhedron's, or the rims of a round solid
     const seg: number[] = [];
@@ -235,6 +263,16 @@ export class CrossSectionScene {
     this.planeGroup.add(quad, border);
     const R = this.model.radius;
     const mat = new MeshStandardMaterial({ color: PLANE, roughness: 0.4 });
+    // a white rim around each handle (its back faces, a little larger), so it stands out on the plane and the solid
+    const rimMat = new MeshBasicMaterial({ color: 0xffffff, side: BackSide });
+    const rim = (m: Mesh, x: number, y = x, z = x) => {
+      const shell = new Mesh(m.geometry, rimMat);
+      shell.scale.set(x, y, z);
+      m.add(shell);
+      return m;
+    };
+    // a finger needs more than the ball or the block itself: an unseen ball around it takes the touch
+    const reach = (m: Mesh) => m.add(new Mesh(new SphereGeometry(R * 0.12, 12, 8), new MeshBasicMaterial({ visible: false })));
     // move: an arrow along the normal (the plane group's z axis)
     const move = new Group();
     const shaft = new Mesh(new CylinderGeometry(R * 0.025, R * 0.025, R * 0.5, 16), mat);
@@ -245,12 +283,14 @@ export class CrossSectionScene {
     tip.position.z = R * 0.58;
     const hitMove = new Mesh(new SphereGeometry(R * 0.16, 12, 8), new MeshBasicMaterial({ visible: false }));
     hitMove.position.z = R * 0.45;
-    move.add(shaft, tip, hitMove);
+    move.add(rim(shaft, 1.8, 1.02, 1.8), rim(tip, 1.25), hitMove);
     // tilt: a ball on the upper edge (the plane group's y axis is V); turn: a block on the side edge (x is U, at turn − 90°)
     const tilt = new Mesh(new SphereGeometry(R * 0.075, 24, 16), new MeshStandardMaterial({ color: PLANE, roughness: 0.4 }));
     tilt.position.y = h;
+    reach(rim(tilt, 1.22));
     const turn = new Mesh(new BoxGeometry(R * 0.12, R * 0.12, R * 0.12), new MeshStandardMaterial({ color: PLANE, roughness: 0.4 }));
     turn.position.x = h;
+    reach(rim(turn, 1.28));
     for (const [name, o] of [["move", move], ["tilt", tilt], ["turn", turn]] as const) {
       o.userData.handle = name;
       o.traverse((c) => (c.userData.handle = name));

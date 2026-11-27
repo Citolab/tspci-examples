@@ -3,9 +3,12 @@
 // swapped, so that the flat net seen from above looks like the net on the page and the solid forms below it. The
 // camera turns about the solid with the mouse, a finger or the keys (the caller passes keys to rotate/zoom); a click
 // without dragging picks a face with a raycaster. Without WebGL the constructor throws and the caller shows a message.
+// A face is a piece of card: the printed side, a rim and a grey back. The lowest point of the (partly folded) net rests
+// on a table that only shows the shadows; a sky light, a sun that casts them and a fill from the viewer's side.
 import {
-  AmbientLight, BackSide, BufferGeometry, CanvasTexture, DirectionalLight, Float32BufferAttribute, FrontSide, Group, LineBasicMaterial,
-  LineLoop, Matrix4, Mesh, MeshLambertMaterial, MeshBasicMaterial, PerspectiveCamera, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  BackSide, BufferGeometry, CanvasTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, FrontSide, Group, HemisphereLight,
+  LineBasicMaterial, LineLoop, Matrix4, Mesh, MeshStandardMaterial, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, Raycaster, Scene,
+  ShadowMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { COLORS, COLOR_HEX, Face, LabelKind, Solid, centroid, fold, polygon, type P2 } from "./net";
 
@@ -22,6 +25,9 @@ const PX = 160; // texture pixels per cell
 const PAPER = "#fffdf7";
 const INK = "#1e293b";
 const CHOSEN = "#1d4ed8";
+const CARD = 0.04; // how thick the card is, in cells
+// the sun stands to the left of where the camera starts: the shadows fall to the right, in sight
+const SUN = new Vector3(-0.45, 0.8, 0.4).normalize();
 
 /** The pips of a die, in a 3 × 3 grid (0..8, row by row). */
 const PIPS: Record<string, number[]> = { "1": [4], "2": [2, 6], "3": [2, 4, 6], "4": [0, 2, 6, 8], "5": [0, 2, 4, 6, 8], "6": [0, 2, 3, 5, 6, 8] };
@@ -122,13 +128,15 @@ const faceTexture = (points: P2[], look: FaceLook) => {
 /** Net coordinates (x, y, z) to the scene (x, z, y): the improper swap the renderer corrects for with the winding. */
 const SWAP = new Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
-type FaceMesh = { front: Mesh; back: Mesh; outline: LineLoop };
+type FaceMesh = { front: Mesh; back: Mesh; rim: Mesh; outline: LineLoop };
 
 export class FoldScene {
   private renderer: WebGLRenderer;
   private scene = new Scene();
   private camera = new PerspectiveCamera(35, 1, 0.1, 500);
   private group = new Group();
+  private sun = new DirectionalLight(0xffffff, 1.3);
+  private table = new Mesh(new PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new ShadowMaterial({ opacity: 0.22 }));
   private meshes: FaceMesh[] = [];
   private faces: Face[] = [];
   private solid: Solid = "cube";
@@ -153,6 +161,8 @@ export class FoldScene {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.setClearColor(0x000000, 0);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
     const canvas = this.renderer.domElement;
     canvas.style.display = "block";
     canvas.style.width = "100%";
@@ -161,14 +171,19 @@ export class FoldScene {
     canvas.setAttribute("aria-hidden", "true");
     host.appendChild(canvas);
 
-    this.scene.add(new AmbientLight(0xffffff, 1.9));
-    const sun = new DirectionalLight(0xffffff, 1.3);
-    sun.position.set(4, 10, 7);
-    this.scene.add(sun);
-    const fill = new DirectionalLight(0xffffff, 0.5);
-    fill.position.set(-6, -4, -5);
+    // much sky light: a face in the shade stays paper white enough to read its label
+    this.scene.add(new HemisphereLight(0xffffff, 0xdfe5ec, 1.9));
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.normalBias = 0.02;
+    this.scene.add(this.sun, this.sun.target);
+    const fill = new DirectionalLight(0xffffff, 0.5); // from the viewer's side, on the faces the sun does not reach
+    fill.position.set(2, 3, 8);
     this.scene.add(fill);
-    this.scene.add(this.group);
+    this.table.receiveShadow = true;
+    this.table.visible = false;
+    this.scene.add(this.group, this.table);
 
     canvas.addEventListener("pointerdown", this.pointerDown);
     canvas.addEventListener("pointermove", this.pointerMove);
@@ -209,16 +224,27 @@ export class FoldScene {
       geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
       geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
       geometry.computeVertexNormals();
-      const front = new Mesh(geometry, new MeshLambertMaterial({ map: texture, side: FrontSide, polygonOffset: true, polygonOffsetFactor: -i * 0.2, polygonOffsetUnits: -i }));
-      const back = new Mesh(geometry, new MeshLambertMaterial({ color: 0xcbd5e1, side: BackSide }));
+      // the card: the printed side, the back a card's thickness behind it, and the rim between them
+      const walls: number[] = [];
+      ring.forEach((a, k) => {
+        const b = ring[(k + 1) % ring.length];
+        walls.push(a[0], a[1], 0, a[0], a[1], -CARD, b[0], b[1], -CARD, a[0], a[1], 0, b[0], b[1], -CARD, b[0], b[1], 0);
+      });
+      const rimGeometry = new BufferGeometry();
+      rimGeometry.setAttribute("position", new Float32BufferAttribute(walls, 3));
+      rimGeometry.computeVertexNormals();
+      const front = new Mesh(geometry, new MeshStandardMaterial({ map: texture, roughness: 1, side: FrontSide, polygonOffset: true, polygonOffsetFactor: -i * 0.2, polygonOffsetUnits: -i }));
+      const back = new Mesh(geometry.clone().translate(0, 0, -CARD), new MeshStandardMaterial({ color: 0xcbd5e1, roughness: 1, side: BackSide }));
+      const rim = new Mesh(rimGeometry, new MeshStandardMaterial({ color: 0xd8d0bd, roughness: 1, side: DoubleSide }));
       const outlineGeometry = new BufferGeometry().setFromPoints(points.map((p) => new Vector3(p[0], p[1], 0)));
       const outline = new LineLoop(outlineGeometry, new LineBasicMaterial({ color: 0x334155 }));
-      for (const object of [front, back, outline]) {
+      for (const object of [front, back, rim, outline]) {
         object.matrixAutoUpdate = false;
         object.userData.face = i;
         this.group.add(object);
       }
-      this.meshes.push({ front, back, outline });
+      for (const mesh of [front, back, rim]) mesh.castShadow = mesh.receiveShadow = true;
+      this.meshes.push({ front, back, rim, outline });
     });
     if (!same) this.zoomFactor = 1;
     this.setProgress(this.progress);
@@ -227,6 +253,7 @@ export class FoldScene {
   /** How far the net is folded: 0 flat, 1 folded. */
   setProgress(progress: number) {
     this.progress = progress;
+    this.table.visible = this.faces.length > 0;
     if (!this.faces.length) return this.render();
     const f = fold(this.faces, this.solid, progress);
     const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
@@ -235,14 +262,25 @@ export class FoldScene {
       min.min(v);
       max.max(v);
     }
-    // the camera comes closer as the net folds into a smaller shape
-    this.fit = Math.max(2.6, 2.3 * max.distanceTo(min));
+    // the camera comes closer as the net folds into a smaller shape; a flat net fills more of the view than a solid,
+    // which has to fit from every side
+    const size = max.distanceTo(min), lowest = min.y;
+    this.fit = Math.max(2.4, size * (1.3 + 0.45 * Math.min(1, (max.y - min.y) / (size * 0.5))));
     const center = min.add(max).multiplyScalar(0.5);
+    // the lowest point rests on the table; the sun's shadows cover the net and what it throws beside it
+    this.table.position.y = lowest - center.y - CARD - 0.004;
+    this.sun.position.copy(SUN).multiplyScalar(size * 3 + 2);
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -(size * 0.9 + 0.5);
+    sc.right = sc.top = size * 0.9 + 0.5;
+    sc.near = 0.1;
+    sc.far = size * 6 + 4;
+    sc.updateProjectionMatrix();
     this.meshes.forEach((m, i) => {
       const r = f.matrices[i];
       const matrix = new Matrix4().set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], 0, 0, 0, 1);
       const placed = new Matrix4().makeTranslation(-center.x, -center.y, -center.z).multiply(SWAP).multiply(matrix);
-      for (const object of [m.front, m.back, m.outline]) {
+      for (const object of [m.front, m.back, m.rim, m.outline]) {
         object.matrix.copy(placed);
         object.matrixWorldNeedsUpdate = true;
       }
@@ -356,7 +394,8 @@ export class FoldScene {
   /** Draws now (tests and screenshots). */
   draw() {
     if (this.disposed) return;
-    const d = this.fit * this.zoomFactor;
+    // in a view that is higher than wide, the width is what has to fit
+    const d = this.fit * this.zoomFactor * Math.max(1, 1 / this.camera.aspect);
     this.camera.position.set(d * Math.cos(this.elevation) * Math.sin(this.azimuth), d * Math.sin(this.elevation), d * Math.cos(this.elevation) * Math.cos(this.azimuth));
     this.camera.lookAt(0, 0, 0);
     this.renderer.render(this.scene, this.camera);
@@ -365,12 +404,15 @@ export class FoldScene {
   private clearMeshes() {
     for (const m of this.meshes) {
       m.front.geometry.dispose();
-      (m.front.material as MeshBasicMaterial).map?.dispose();
-      (m.front.material as MeshBasicMaterial).dispose();
-      (m.back.material as MeshBasicMaterial).dispose();
+      (m.front.material as MeshStandardMaterial).map?.dispose();
+      (m.front.material as MeshStandardMaterial).dispose();
+      m.back.geometry.dispose();
+      (m.back.material as MeshStandardMaterial).dispose();
+      m.rim.geometry.dispose();
+      (m.rim.material as MeshStandardMaterial).dispose();
       m.outline.geometry.dispose();
       (m.outline.material as LineBasicMaterial).dispose();
-      this.group.remove(m.front, m.back, m.outline);
+      this.group.remove(m.front, m.back, m.rim, m.outline);
     }
     this.meshes = [];
   }
@@ -382,6 +424,8 @@ export class FoldScene {
     clearInterval(this.watch);
     this.observer.disconnect();
     this.clearMeshes();
+    this.table.geometry.dispose();
+    (this.table.material as ShadowMaterial).dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

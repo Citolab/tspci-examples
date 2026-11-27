@@ -342,6 +342,23 @@ export const TwoInstances: Story = {
   },
 };
 
+/** Ethanol without the hydrogen on the oxygen, the oxygen selected (example.png). */
+export const Example: Story = {
+  args: {
+    width: 800,
+    properties: { prompt: "Build a molecule of ethanol, C₂H₅OH. Give every atom the right number of bonds.", molecule: JSON.stringify({ elements: "H C O", solution: "CCO" }) },
+    boundTo: { RESPONSE: { base: { string: "C2H5O:CC[O]" } } },
+  },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    const model = canvas.getByTestId("model");
+    await waitFor(() => expect(canvas.getByTestId("formula")).toHaveAccessibleName("Formula: C2H5O"));
+    (model as any).moleculeScene.onPick({ atom: 3 }); // a click on the oxygen
+    await waitFor(() => expect(status(canvas)).toHaveTextContent("O 3, oxygen: single bond to C 2; 1 free bond"));
+    expect(canvas.getByTestId("valence")).toHaveTextContent("Free bonds: O 3 (1)");
+  },
+};
+
 // --- Authoring mode: what an authoring system shows the item author (getAuthoringInstance)
 
 export const AuthoringMode: StoryObj<AuthoringArgs> = {

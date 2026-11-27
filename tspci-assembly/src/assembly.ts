@@ -3,8 +3,8 @@
 // ("after") make a directed acyclic graph: a part can only be placed after the parts it needs. In disassembly the
 // rules turn round: a part can only come off when nothing that needs it is still on.
 
-export type Shape = "box" | "cylinder" | "tube" | "ring" | "hex" | "screw" | "cone" | "sphere";
-export const SHAPES: Shape[] = ["box", "cylinder", "tube", "ring", "hex", "screw", "cone", "sphere"];
+export type Shape = "box" | "cylinder" | "tube" | "ring" | "hex" | "screw" | "cone" | "sphere" | "hinge" | "knob";
+export const SHAPES: Shape[] = ["box", "cylinder", "tube", "ring", "hex", "screw", "cone", "sphere", "hinge", "knob"];
 /** What the numbers of `size` mean, per shape (texts.ts names them). */
 export const SIZE_FIELDS: Record<Shape, ("width" | "height" | "depth" | "radius" | "inner" | "length" | "thickness")[]> = {
   box: ["width", "height", "depth"],
@@ -15,9 +15,14 @@ export const SIZE_FIELDS: Record<Shape, ("width" | "height" | "depth" | "radius"
   screw: ["radius", "length"],
   cone: ["radius", "length"],
   sphere: ["radius"],
+  // a hinge stands along y: its pin at the origin, one leaf towards −z and one towards −x
+  hinge: ["radius", "length"],
+  // a knob stands on the origin and points along y
+  knob: ["radius"],
 };
 const DEFAULT_SIZE: Record<Shape, number[]> = {
   box: [1, 1, 1], cylinder: [0.3, 1], tube: [0.5, 0.25, 0.2], ring: [0.5, 0.15], hex: [0.4, 0.3], screw: [0.08, 0.6], cone: [0.4, 0.6], sphere: [0.3],
+  hinge: [0.12, 0.8], knob: [0.22],
 };
 
 /** Materials, not codes: a part is always named in text as well. */
@@ -87,17 +92,17 @@ const p = (id: string, en: string, nl: string, shape: Shape, size: number[], col
 
 /** A small cabinet: the base, two sides, the back panel, a shelf, the top, two hinges, the door, its screws and a knob. */
 const cabinet: Part[] = [
-  p("base", "Base", "Bodem", "box", [6, 0.3, 3.6], "wood", [0, 0.15, 0], [0, -1.6, 1.5], []),
+  p("base", "Base", "Bodem", "box", [6, 0.3, 3.6], "wood", [0, 0.15, 0], [0, 0.15, 4.6], []),
   p("sideLeft", "Left side", "Linkerzijkant", "box", [0.3, 6.4, 3.6], "wood", [-2.85, 3.5, 0], [-7, 3.5, 0], ["base"]),
   p("sideRight", "Right side", "Rechterzijkant", "box", [0.3, 6.4, 3.6], "wood", [2.85, 3.5, 0], [7, 3.5, 0], ["base"]),
   p("back", "Back panel", "Achterwand", "box", [5.4, 6.4, 0.12], "lightWood", [0, 3.5, -1.74], [0, 3.5, -6], ["sideLeft", "sideRight"]),
   p("shelf", "Shelf", "Legplank", "box", [5.4, 0.25, 3.3], "wood", [0, 3.5, 0.1], [-4, 9.5, 2.5], ["sideLeft", "sideRight"]),
   p("top", "Top", "Bovenblad", "box", [6, 0.3, 3.6], "wood", [0, 6.85, 0], [0, 11.5, -1], ["sideLeft", "sideRight", "back"]),
-  p("hinges", "Hinges", "Scharnieren", "cylinder", [0.12, 0.8], "darkSteel", [2.9, 1.6, 1.88], [6.5, 1.6, 5], ["sideRight"], { copies: [[0, 3.8, 0]] }),
+  p("hinges", "Hinges", "Scharnieren", "hinge", [0.12, 0.8], "darkSteel", [3.12, 1.6, 1.81], [6.5, 1.6, 5], ["sideRight"], { copies: [[0, 3.8, 0]] }),
   p("door", "Door", "Deur", "box", [5.9, 6.4, 0.2], "darkWood", [0, 3.5, 1.92], [0, 3.5, 7.5], ["hinges"]),
-  p("screws", "Hinge screws", "Scharnierschroeven", "screw", [0.07, 0.5], "steel", [2.6, 1.3, 2.1], [4.5, 0.8, 9.5], ["door"],
+  p("screws", "Hinge screws", "Scharnierschroeven", "screw", [0.07, 0.5], "steel", [2.6, 1.3, 1.77], [4.5, 0.8, 9.5], ["door"],
     { turn: [90, 0, 0], copies: [[0, 0.6, 0], [0, 3.8, 0], [0, 4.4, 0]] }),
-  p("knob", "Knob", "Knop", "sphere", [0.28], "brass", [-2.3, 3.5, 2.2], [-4.5, 3.5, 9.5], ["door"]),
+  p("knob", "Knob", "Knop", "knob", [0.22], "brass", [-2.3, 3.5, 2.02], [-4.5, 3.5, 9.5], ["door"], { turn: [90, 0, 0] }),
 ];
 
 /** A bicycle wheel hub along x: the shell, two bearings, the axle, two cones, two washers and two lock nuts. */

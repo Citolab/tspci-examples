@@ -314,6 +314,24 @@ export const BoundResponse: Story = {
   },
 };
 
+/** Paused at 30 of 48 hours: the wide container is dry, the narrow one has 50 mL left (example.png). */
+export const Example: Story = {
+  args: {
+    width: 720,
+    state: JSON.stringify({
+      state: {
+        containers: [{ temperature: 20, width: 10, wind: false, salt: 35, volume: 200 }, { temperature: 20, width: 20, wind: false, salt: 35, volume: 200 }],
+        phase: "paused", elapsed: 30, speed: 1, touched: true, runs: [],
+      },
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    expect(canvas.getByTestId("time")).toHaveTextContent("30.0 h of 48 h");
+    expect(canvas.getByTestId("status-1")).toHaveTextContent("Dry after 20.0 h");
+  },
+};
+
 export const Review: Story = {
   args: {
     status: "review",

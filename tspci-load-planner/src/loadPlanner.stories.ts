@@ -299,6 +299,17 @@ export const TwoInstances: Story = {
   },
 };
 
+/** Seven of the eight boxes loaded, the lamps chosen: the picture in the README (example.png). */
+export const Example: Story = {
+  args: { width: 960, state: JSON.stringify({ state: { placed: SOLUTION.slice(0, 7) }, log: [] }) },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    await userEvent.click(boxButton(canvas, /^Lamps/));
+    expect(canvas.getByText("1 box to load")).toBeInTheDocument();
+    expect(canvas.getByRole("status")).toHaveTextContent("Lamps (H) chosen: click a spot in the top view, or press Load.");
+  },
+};
+
 // --- Authoring mode
 
 export const AuthoringMode: StoryObj<AuthoringArgs> = {

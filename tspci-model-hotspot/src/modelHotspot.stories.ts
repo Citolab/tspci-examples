@@ -326,6 +326,26 @@ export const TwoInstances: Story = {
   },
 };
 
+/** The eye pulled apart, the lens chosen and the pointer on the cornea (example.png). */
+export const Example: Story = {
+  args: { state: JSON.stringify({ state: { answer: { selected: ["lens"], placed: {} } }, log: [] }) },
+  play: async ({ canvasElement }) => {
+    const { canvas, pci } = await openPci(canvasElement);
+    await slide(canvas.getByRole("slider", { name: /Pull apart/ }), 60);
+    expect(pci.getResponse()).toEqual({ base: { identifier: "lens" } });
+    expect(part(canvas, "Part D")).toHaveAttribute("aria-pressed", "true");
+    const scene = sceneOf(canvas);
+    if (!scene) return; // no WebGL here: no pointer on the model
+    const at = await waitFor(() => {
+      const found = scene.pointOn("cornea");
+      if (!found) throw new Error("the cornea is not on the canvas yet");
+      return found;
+    });
+    (scene.canvas as HTMLCanvasElement).dispatchEvent(new PointerEvent("pointermove", { clientX: at.x, clientY: at.y, bubbles: true, pointerId: 1, isPrimary: true }));
+    await waitFor(() => expect(canvas.getByTestId("model").parentElement!.querySelector("[data-kind=pointed]")).toHaveAttribute("data-part", "cornea"));
+  },
+};
+
 export const AuthoringMode: StoryObj<AuthoringArgs> = {
   render: (args) => mountAuthoring(pci, args),
   args: { language: "en" },

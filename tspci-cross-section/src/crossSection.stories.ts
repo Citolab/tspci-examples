@@ -354,6 +354,19 @@ export const TwoInstances: Story = {
 
 // --- Authoring mode: what an authoring system shows the item author (getAuthoringInstance)
 
+/** The cube cut to a regular hexagon, the part above the plane hidden (example.png). */
+export const Example: Story = {
+  args: {
+    width: 960,
+    state: JSON.stringify({ state: { plane: { offset: 0, tilt: Number(HEX_TILT), turn: 45 }, changed: true, hide: "above", input: "sliders" } }),
+  },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    expect(shapeName(canvas)).toBe("Regular hexagon");
+    expect(canvas.getByTestId("area")).toHaveTextContent("46.77 cm²");
+  },
+};
+
 export const AuthoringMode: StoryObj<AuthoringArgs> = {
   render: (args) => mountAuthoring(pci, args),
   args: { language: "en" },

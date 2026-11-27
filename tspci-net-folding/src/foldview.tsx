@@ -110,7 +110,7 @@ export const FoldView = ({ faces, solid, looks, t, language, description, onPick
     <div className="flex w-full flex-col gap-2" data-testid="fold-view" data-progress={rounded}>
       <div role="application" aria-roledescription={t.view3d} aria-label={`${t.view3d}: ${description(rounded)}`} aria-describedby="nf-help" tabIndex={0}
         onKeyDown={keydown} data-view={webgl ? "3d" : "none"}
-        className="nf-view relative w-full overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-sky-50 to-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+        className="nf-view relative w-full overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-b from-sky-100 to-slate-200 outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
         style={{ height }}>
         <div ref={host} className="h-full w-full" data-testid="scene" />
         {!webgl && <p className="absolute inset-0 m-0 flex items-center justify-center p-6 text-center text-sm text-slate-600" data-testid="no-webgl">{t.noWebgl}</p>}

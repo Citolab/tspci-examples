@@ -128,6 +128,21 @@ export class SoundScene {
     }
 
     const redraw = () => this.draw();
+    // a soft shadow under the source, so it stands on the ground
+    const blob = document.createElement("canvas");
+    blob.width = blob.height = 128;
+    const g = blob.getContext("2d");
+    if (g) {
+      const fade = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+      fade.addColorStop(0, "rgba(15,23,42,0.34)");
+      fade.addColorStop(1, "rgba(15,23,42,0)");
+      g.fillStyle = fade;
+      g.fillRect(0, 0, 128, 128);
+    }
+    const shadow = new Mesh(new PlaneGeometry(4.6, 2.6), new MeshBasicMaterial({ map: new CanvasTexture(blob), transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(0.15, 0.015, 0.1);
+    this.scene.add(shadow);
     const source = new Sprite(new SpriteMaterial({ map: textureOf(sourceSvg, redraw), transparent: true }));
     source.center.set(0.5, 0);
     source.scale.set(4.2, 4.2, 1);
@@ -192,8 +207,9 @@ export class SoundScene {
     this.camera.aspect = width / height;
     // a narrow picture: step back, so the whole strip stays in view
     const back = Math.max(1, 2.6 / this.camera.aspect);
-    this.camera.position.set(LENGTH / 2, 6.5 * back, 19 * back);
-    this.camera.lookAt(LENGTH / 2 - 1.2, 1.9, -1);
+    // the source stands to the right of and below the readout in the corner, the end of the strip stays in view
+    this.camera.position.set(LENGTH / 2 - 1.6, 7 * back, 21.5 * back);
+    this.camera.lookAt(LENGTH / 2 - 2.6, 3.1, -1);
     this.camera.updateProjectionMatrix();
     this.draw();
   }
@@ -213,7 +229,7 @@ export class SoundScene {
       const color = new Color(levelColor(level));
       shell.scale.setScalar(radius);
       shell.material.color = color;
-      shell.material.opacity = 0.045 * strength * edge;
+      shell.material.opacity = 0.06 * strength * edge;
       ring.scale.setScalar(radius);
       ring.material.color = color;
       ring.material.opacity = Math.min(1, 1.2 * strength) * edge;

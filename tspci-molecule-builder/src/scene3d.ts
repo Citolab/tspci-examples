@@ -3,16 +3,21 @@
 // zooms. A click without dragging picks an atom or a bond (raycasting). Renders on demand; a change of shape glides
 // (or jumps with prefers-reduced-motion). Without WebGL the constructor throws and the caller shows the structural
 // formula. dispose() frees the WebGL context; so does taking the canvas out of the page.
+// The balls are glossy like those of a model kit: light from the sky and one lamp with a highlight, no tone mapping,
+// so the CPK colours are those of the palette. A soft shadow lies under the model.
 import {
-  AmbientLight,
   CanvasTexture,
   CylinderGeometry,
   DirectionalLight,
   Group,
+  HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
+  PlaneGeometry,
   Quaternion,
   Raycaster,
   Scene,
@@ -82,15 +87,33 @@ const ringTexture = (dashed: boolean): Texture => {
   return texture;
 };
 
+/** The shadow under the model: a soft dark spot, no shadow map needed. */
+const shadowTexture = (): Texture => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const g = canvas.getContext("2d");
+  if (g) {
+    const gradient = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, "rgba(15,23,42,0.55)");
+    gradient.addColorStop(0.45, "rgba(15,23,42,0.28)");
+    gradient.addColorStop(1, "rgba(15,23,42,0)");
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, 128, 128);
+  }
+  return new CanvasTexture(canvas);
+};
+
 export class MoleculeScene {
   private renderer: WebGLRenderer;
   private scene = new Scene();
   private camera = new PerspectiveCamera(35, 1.6, 0.1, 200);
   private model = new Group();
   private labels = new Group();
-  private sphere = new SphereGeometry(1, 32, 20);
-  private stick = new CylinderGeometry(1, 1, 1, 16);
+  private sphere = new SphereGeometry(1, 48, 32);
+  private stick = new CylinderGeometry(1, 1, 1, 24);
   private materials = new Map<string, MeshStandardMaterial>();
+  private stickMaterial = new MeshStandardMaterial({ color: "#aab4c3", roughness: 0.4, metalness: 0.15 });
+  private shadow = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: shadowTexture(), transparent: true, opacity: 0.4, depthTest: false, depthWrite: false }));
   private letters = new Map<string, Texture>();
   private rings = { selected: ringTexture(false), connect: ringTexture(true) };
   private input: SceneInput | null = null;
@@ -99,6 +122,8 @@ export class MoleculeScene {
   private animation: { start: number; frame: number } | null = null;
   private zoom = 1;
   private radius = 2;
+  /** The middle of the atoms' box (in the model's own frame): the camera looks at it, so loose atoms do not push the molecule out of the middle. */
+  private middle = new Vector3();
   private observer: ResizeObserver;
   private disposed = false;
   private drag: { x: number; y: number; moved: boolean; id: number } | null = null;
@@ -121,12 +146,14 @@ export class MoleculeScene {
     canvas.setAttribute("aria-hidden", "true");
     host.appendChild(canvas);
 
-    this.scene.add(new AmbientLight(0xffffff, 1.4));
-    const key = new DirectionalLight(0xffffff, 2.2);
+    this.scene.add(new HemisphereLight(0xffffff, 0xa3aec0, 1.45));
+    const key = new DirectionalLight(0xffffff, 2.3);
     key.position.set(4, 6, 8);
-    const rim = new DirectionalLight(0xffffff, 0.7);
-    rim.position.set(-6, -2, -4);
-    this.scene.add(key, rim, this.model, this.labels);
+    const rim = new DirectionalLight(0xffffff, 0.9); // from behind: an edge of light on the dark side
+    rim.position.set(-6, 2, -5);
+    this.shadow.renderOrder = -1;
+    this.shadow.visible = false;
+    this.scene.add(key, rim, this.shadow, this.model, this.labels);
     this.model.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), 0.25);
 
     canvas.addEventListener("pointerdown", this.pointerDown);
@@ -147,7 +174,7 @@ export class MoleculeScene {
   private material(color: string) {
     let m = this.materials.get(color);
     if (!m) {
-      m = new MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.05 });
+      m = new MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.3 });
       this.materials.set(color, m);
     }
     return m;
@@ -178,8 +205,14 @@ export class MoleculeScene {
       this.shown = new Map(input.positions);
       this.build();
     }
+    const low = new Vector3(Infinity, Infinity, Infinity), high = low.clone().negate();
+    for (const p of input.positions.values()) {
+      low.min(new Vector3(...p));
+      high.max(new Vector3(...p));
+    }
+    this.middle = input.positions.size ? low.add(high).multiplyScalar(0.5) : new Vector3();
     let r = 1.2;
-    for (const p of input.positions.values()) r = Math.max(r, Math.hypot(p[0], p[1], p[2]) + 0.6);
+    for (const p of input.positions.values()) r = Math.max(r, new Vector3(...p).distanceTo(this.middle) + 0.6);
     this.radius = r;
     this.place();
   }
@@ -242,11 +275,12 @@ export class MoleculeScene {
       let perp = new Vector3().crossVectors(dir, side);
       if (perp.lengthSq() < 1e-6) perp = new Vector3().crossVectors(dir, Math.abs(dir.y) < 0.9 ? UP : new Vector3(1, 0, 0));
       perp.normalize().cross(dir).normalize();
-      const radius = b.order === 1 ? 0.11 : 0.075;
-      const gap = 0.17;
+      // two or three thinner sticks, far enough apart to count them
+      const radius = b.order === 1 ? 0.11 : b.order === 2 ? 0.07 : 0.055;
+      const gap = b.order === 2 ? 0.24 : 0.18;
       const offsets = b.order === 1 ? [0] : b.order === 2 ? [-gap / 2, gap / 2] : [-gap, 0, gap];
       for (const o of offsets) {
-        const stick = new Mesh(this.stick, this.material("#a8b3c2"));
+        const stick = new Mesh(this.stick, this.stickMaterial);
         stick.scale.set(radius, len, radius);
         stick.position.copy(p.clone().add(q).multiplyScalar(0.5).add(perp.clone().multiplyScalar(o)));
         stick.quaternion.setFromUnitVectors(UP, dir);
@@ -260,9 +294,14 @@ export class MoleculeScene {
   /** The camera far enough back for the whole molecule. */
   private place() {
     const fit = this.radius / Math.sin((this.camera.fov * Math.PI) / 360) / Math.min(1, this.camera.aspect);
-    this.camera.position.set(0, 0, Math.max(4, fit * 1.05) / this.zoom);
-    this.camera.lookAt(0, 0, 0);
+    const target = this.middle.clone().applyQuaternion(this.model.quaternion);
+    this.camera.position.set(target.x, target.y, target.z + Math.max(4, fit * 1.05) / this.zoom);
+    this.camera.lookAt(target);
     this.camera.updateProjectionMatrix();
+    // the shadow: under the model, however it is turned
+    this.shadow.visible = !!this.input?.molecule.atoms.length;
+    this.shadow.position.set(target.x, target.y - this.radius * 0.86, target.z);
+    this.shadow.scale.set(this.radius * 2.3, 1, this.radius * 1.5);
     this.draw();
   }
 
@@ -277,7 +316,7 @@ export class MoleculeScene {
     if (this.disposed) return;
     if (!this.renderer.domElement.isConnected && this.input) return this.dispose();
     this.model.updateMatrixWorld(true);
-    const toCamera = this.camera.position.clone().normalize();
+    const toCamera = new Vector3(0, 0, 1); // the camera looks along −z
     for (const s of this.labels.children) {
       const id = s.userData.atom as number;
       const ball = this.model.children.find((c) => c.userData.atom === id);
@@ -292,7 +331,7 @@ export class MoleculeScene {
   rotate(dx: number, dy: number) {
     const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), dx).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), dy));
     this.model.quaternion.premultiply(q);
-    this.draw();
+    this.place();
   }
 
   zoomBy(factor: number) {
@@ -396,6 +435,10 @@ export class MoleculeScene {
     this.sphere.dispose();
     this.stick.dispose();
     this.materials.forEach((m) => m.dispose());
+    this.stickMaterial.dispose();
+    this.shadow.geometry.dispose();
+    this.shadow.material.map?.dispose();
+    this.shadow.material.dispose();
     this.letters.forEach((t) => t.dispose());
     this.rings.selected.dispose();
     this.rings.connect.dispose();

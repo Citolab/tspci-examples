@@ -19,7 +19,7 @@ whether a wrong step is blocked, allowed and counted, or allowed without a word,
 
 ## What it does
 
-- **The product**: parts built from simple shapes (box, cylinder, tube, ring, hex nut, screw, cone, ball), each with
+- **The product**: parts built from simple shapes (box, cylinder, tube, ring, hex nut, screw, cone, ball, hinge, knob), each with
   an assembled position, a start position (the exploded view; automatic when the author gives none), a turn and copies
   (two hinges, four screws are one part). Three examples: a **small cabinet** (base, sides, back panel, shelf, top,
   hinges, door, hinge screws, knob), a **bicycle wheel hub** (shell, bearings, axle, cones, washers, lock nuts) and a
@@ -74,11 +74,11 @@ systems.
   "task": "assemble", "feedback": "block", "scoring": "pci",
   "parts": [
     { "id": "base", "name": { "en": "Base", "nl": "Bodem" }, "shape": "box", "size": [6, 0.3, 3.6], "color": "wood",
-      "at": [0, 0.15, 0], "start": [0, -1.6, 1.5], "after": [] },
-    { "id": "hinges", "name": { "en": "Hinges", "nl": "Scharnieren" }, "shape": "cylinder", "size": [0.12, 0.8], "color": "darkSteel",
-      "at": [2.9, 1.6, 1.88], "copies": [[0, 3.8, 0]], "after": ["sideRight"] },
+      "at": [0, 0.15, 0], "start": [0, 0.15, 4.6], "after": [] },
+    { "id": "hinges", "name": { "en": "Hinges", "nl": "Scharnieren" }, "shape": "hinge", "size": [0.12, 0.8], "color": "darkSteel",
+      "at": [3.12, 1.6, 1.81], "copies": [[0, 3.8, 0]], "after": ["sideRight"] },
     { "id": "screws", "name": { "en": "Hinge screws", "nl": "Scharnierschroeven" }, "shape": "screw", "size": [0.07, 0.5],
-      "color": "steel", "at": [2.6, 1.3, 2.1], "turn": [90, 0, 0], "after": ["door"] }
+      "color": "steel", "at": [2.6, 1.3, 1.77], "turn": [90, 0, 0], "after": ["door"] }
   ],
   "order": ["base", "sideLeft", "sideRight", "back", "top", "shelf", "hinges", "door", "knob", "screws"],
   "first": "base",
@@ -89,8 +89,9 @@ systems.
 
 - **`example`** instead of `parts`: that example's parts (`{ "example": "hub", "feedback": "record" }`).
 - **Parts**: at most 24. `id` goes into the response, so it must be a QTI identifier (a letter or `_` first, then
-  letters, digits, `_`, `.`, `-`). `size` per shape: box width, height, depth; cylinder, hex, screw, cone radius and
-  length; tube radius, inner radius, length; ring radius and thickness; ball radius. The shapes stand along y; `turn`
+  letters, digits, `_`, `.`, `-`). `size` per shape: box width, height, depth; cylinder, hex, screw, cone, hinge radius
+  and length; tube radius, inner radius, length; ring radius and thickness; ball and knob radius. The shapes stand along y
+  (a hinge has its pin at the origin, one leaf towards −z and one towards −x; a knob stands on the origin); `turn`
   is in degrees around x, y and z. `color` is a material: `wood`, `lightWood`, `darkWood`, `steel`, `darkSteel`,
   `brass`, `white`, `grey`, `black`, `brown`, `blue`, `yellowGreen`, `red`, `orange`. `start` left out: pushed out from
   the middle of the product.

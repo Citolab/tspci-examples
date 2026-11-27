@@ -270,6 +270,16 @@ export const TwoInstances: Story = {
 
 // --- Authoring mode: what an authoring system shows the item author (getAuthoringInstance)
 
+/** The drawing with its three fields to fill in, next to the workpiece in 3D (example.png). */
+export const Example: Story = {
+  args: { width: 1000 },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    expect(canvas.getAllByRole("textbox")).toHaveLength(3);
+    await press(canvas.getByRole("application", { name: /^3D model of the workpiece/ }), "-"); // zoomed out a step: its whole shadow in view
+  },
+};
+
 export const AuthoringMode: StoryObj<AuthoringArgs> = {
   render: (args) => mountAuthoring(pci, args),
   args: { language: "en" },

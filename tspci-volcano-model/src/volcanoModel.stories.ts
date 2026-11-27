@@ -306,6 +306,21 @@ export const Review: Story = {
 };
 
 /** The example with its default settings and no test, to try by hand (with a mouse, a finger or the keyboard). */
+/** After an experiment with stiff mashed potato: a dome on the tube (example.png). */
+export const Example: Story = {
+  args: {
+    width: 720,
+    state: JSON.stringify({
+      state: { phase: "erupted", viscosity: "compact", tablets: 1, experiments: [{ viscosity: "compact", tablets: 1, outcome: "dome", eruption: "explosive" }], answers: {}, resets: 0 },
+      log: [],
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    expect(canvas.getByTestId("outcome")).toHaveTextContent("Dome");
+  },
+};
+
 export const ToTry: Story = { name: "Volcano model, to try" };
 
 /** Each step's button is disabled once pressed: the keyboard focus moves on to the next step, not to the page. */

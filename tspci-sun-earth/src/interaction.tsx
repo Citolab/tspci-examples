@@ -217,7 +217,7 @@ const Interaction = ({ prompt, setup, store, texts: t, options }: {
               <div className="relative h-full min-h-[300px] bg-[radial-gradient(ellipse_at_center,#1e293b_0%,#0b1120_75%)]">
                 <div ref={host} tabIndex={0} role="application" aria-label={t.view3d} aria-describedby="se-help" onKeyDown={onKey3d as any}
                   data-testid="view3d" className="se-view3d absolute inset-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400" />
-                <p className="pointer-events-none absolute left-3 top-2 m-0 max-w-[16rem] text-[11px] leading-tight text-slate-300" data-testid="not-to-scale">{t.notToScale}</p>
+                <p className="pointer-events-none absolute left-3 right-[8.5rem] top-2 m-0 max-w-[16rem] text-[11px] leading-tight text-slate-300" data-testid="not-to-scale">{t.notToScale}</p>
                 <div role="radiogroup" aria-label={t.focus} className="absolute right-2 top-2 inline-flex rounded-lg bg-slate-900/70 p-0.5 text-xs">
                   {(["orbit", "earth"] as Focus[]).map((f) => (
                     <button key={f} type="button" role="radio" aria-checked={focus === f} onClick={() => changeFocus(f)} data-testid={`focus-${f}`}

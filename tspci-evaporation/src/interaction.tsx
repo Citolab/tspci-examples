@@ -3,7 +3,7 @@
 // © DEPP (Ministère de l'Éducation nationale) / Jean-Philippe Rivière (Wiquid)
 // Modified by Stichting Cito Instituut voor Toetsontwikkeling, 2026
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { IStore, useStore } from "@citolab/preact-store";
 import { Container, DEPTH, allDryTime, area, crystalTime, crystalsAt, dryTime, levelAt, rateOf, resultAt, saltMass, volumeAt } from "./model";
 import { NumericKey, Range, Settings, decimalsOf, formatNumber, snap } from "./settings";
@@ -425,15 +425,56 @@ const Tray = ({ container: c, hours, scale, wallCm, reducedMotion, running, labe
   // the water darkens a little with salt
   const water = `rgba(${Math.round(56 - Math.min(1, c.salt / 300) * 20)}, ${Math.round(189 - Math.min(1, c.salt / 300) * 40)}, 248, 0.75)`;
   const phase = reducedMotion ? 0.4 : (hours * 1.7) % 1;
+  // the gradients get an id of their own per picture: two pictures can share a document
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const ref = (name: string) => `url(#${name}-${uid})`;
+  const surface = BOTTOM - level;
+  const hot = Math.min(1, Math.max(0, (c.temperature - 25) / 45));
+  const fanY = BOTTOM - wall - 24;
+  const spin = reducedMotion ? 20 : (hours * 900) % 360;
   return (
     <svg viewBox={`0 16 ${W} 134`} role="img" aria-label={label} className="h-auto w-full rounded-lg bg-gradient-to-b from-sky-50 to-white" data-testid="tray">
-      {/* plate */}
-      <rect x="14" y={BOTTOM + 2} width={W - 28} height="9" rx="3" fill={plateColor(c.temperature)} />
-      <rect x="22" y={BOTTOM + 11} width="8" height="12" fill="#94a3b8" />
-      <rect x={W - 30} y={BOTTOM + 11} width="8" height="12" fill="#94a3b8" />
+      <defs>
+        <linearGradient id={`deep-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.35" />
+          <stop offset="1" stop-color="#0c4a6e" stop-opacity="0.12" />
+        </linearGradient>
+        <linearGradient id={`body-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#64748b" />
+          <stop offset="1" stop-color="#3f4b5d" />
+        </linearGradient>
+        <linearGradient id={`salt-${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffffff" />
+          <stop offset="1" stop-color="#dbe3ec" />
+        </linearGradient>
+        <radialGradient id={`glow-${uid}`}>
+          <stop offset="0" stop-color="#ef4444" stop-opacity="0.45" />
+          <stop offset="1" stop-color="#ef4444" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id={`foot-${uid}`}>
+          <stop offset="0" stop-color="#0f172a" stop-opacity="0.2" />
+          <stop offset="1" stop-color="#0f172a" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      {/* the table, and the shadow of the hot plate on it */}
+      <rect x="0" y={BOTTOM + 22.5} width={W} height="4" fill="#e2e8f0" />
+      <ellipse cx={W / 2} cy={BOTTOM + 23} rx={W / 2 - 16} ry="3.2" fill={ref("foot")} />
+      {/* the hot plate: its top has the colour of the temperature, and glows when it is hot */}
+      {hot > 0 && <ellipse cx={W / 2} cy={BOTTOM + 4} rx={W / 2 - 8} ry={7 + 5 * hot} fill={ref("glow")} opacity={hot} />}
+      <rect x="24" y={BOTTOM + 13} width="10" height="10" rx="1.5" fill="#475569" />
+      <rect x={W - 34} y={BOTTOM + 13} width="10" height="10" rx="1.5" fill="#475569" />
+      <rect x="14" y={BOTTOM + 5} width={W - 28} height="10" rx="3" fill={ref("body")} />
+      <rect x="14" y={BOTTOM + 2} width={W - 28} height="5.5" rx="2.5" fill={plateColor(c.temperature)} />
+      <rect x="18" y={BOTTOM + 2.8} width={W - 36} height="1.1" rx="0.5" fill="#ffffff" fill-opacity="0.45" />
+      <circle cx={W - 26} cy={BOTTOM + 10.2} r="2.6" fill="#cbd5e1" stroke="#1e293b" stroke-width="0.8" />
+      <path d={`M${W - 26} ${BOTTOM + 10.2} l${1.6 + hot * 0.4} ${-1.6 + hot * 2.4}`} stroke="#1e293b" stroke-width="0.9" stroke-linecap="round" />
       {/* water and salt */}
-      {level > 0 && <rect x={x0 + 1.5} y={BOTTOM - level} width={w - 3} height={level} fill={water} data-testid="water" />}
-      {level > 0.6 && <line x1={x0 + 1.5} x2={x0 + w - 1.5} y1={BOTTOM - level} y2={BOTTOM - level} stroke="#0284c7" stroke-width="1.2" />}
+      {level > 0 && <rect x={x0 + 1.5} y={surface} width={w - 3} height={level} fill={water} data-testid="water" />}
+      {level > 0 && <rect x={x0 + 1.5} y={surface} width={w - 3} height={level} fill={ref("deep")} />}
+      {level > 0.6 && <line x1={x0 + 1.5} x2={x0 + w - 1.5} y1={surface} y2={surface} stroke="#0284c7" stroke-width="1.2" />}
+      {level > 3 && [0.18, 0.47, 0.76].map((f, k) => (
+        <line key={k} x1={x0 + w * f} x2={x0 + w * f + Math.min(12, w * 0.09)} y1={surface + 1.8} y2={surface + 1.8} stroke="#ffffff" stroke-opacity="0.7" stroke-width="1" stroke-linecap="round" />
+      ))}
       <line x1={x0 - 3} x2={x0 + w + 3} y1={BOTTOM - startLevel} y2={BOTTOM - startLevel} stroke="#64748b" stroke-width="1" stroke-dasharray="3 3" />
       {Array.from({ length: crystals }, (_, k) => {
         const perRow = Math.max(4, Math.floor((w - 8) / 7));
@@ -441,29 +482,37 @@ const Tray = ({ container: c, hours, scale, wallCm, reducedMotion, running, labe
         const col = k % perRow;
         const cx = x0 + 6 + ((col + (row % 2) * 0.5) * (w - 12)) / perRow;
         const cy = BOTTOM - 3.5 - row * 4.5;
-        return <rect key={k} x={cx - 2.5} y={cy - 2.5} width="5" height="5" fill="#fff" stroke="#64748b" stroke-width="0.8"
+        return <rect key={k} x={cx - 2.5} y={cy - 2.5} width="5" height="5" rx="0.6" fill={ref("salt")} stroke="#64748b" stroke-width="0.8"
           transform={`rotate(${(k * 37) % 90} ${cx} ${cy})`} data-testid="crystal" />;
       })}
-      {/* the tray: open at the top */}
-      <path d={`M${x0} ${BOTTOM - wall} V${BOTTOM} H${x0 + w} V${BOTTOM - wall}`} fill="none" stroke="#334155" stroke-width="3" stroke-linejoin="round" />
+      {/* the tray, of glass: open at the top, light along the inside of its walls */}
+      <path d={`M${x0 - 2.5} ${BOTTOM - wall} h2.5 V${BOTTOM} H${x0 + w} V${BOTTOM - wall} h2.5`} fill="none" stroke="#5b6f86" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+      <path d={`M${x0 + 2.6} ${BOTTOM - wall + 5} V${BOTTOM - 4}`} stroke="#ffffff" stroke-opacity="0.75" stroke-width="1.3" stroke-linecap="round" />
+      <path d={`M${x0 + w - 2.6} ${BOTTOM - wall + 9} V${BOTTOM - 10}`} stroke="#ffffff" stroke-opacity="0.45" stroke-width="1" stroke-linecap="round" />
       {/* vapour */}
       {Array.from({ length: wisps }, (_, k) => {
         const x = x0 + ((k + 0.5) / wisps) * w;
         const p = (phase + k * 0.37) % 1;
-        const y = BOTTOM - level - 8 - p * 26;
-        return <path key={k} d={`M${x} ${y} c-4 -4 4 -6 0 -10 c-4 -4 4 -6 0 -10`} fill="none" stroke="#94a3b8" stroke-width="1.6"
-          stroke-linecap="round" opacity={0.85 * (1 - p)} />;
+        const y = surface - 8 - p * 26;
+        return <path key={k} d={`M${x} ${y} c-5 -4 5 -7 0 -11 c-5 -4 5 -7 0 -11`} fill="none" stroke="#94a3b8" stroke-width={1.4 + p * 1.6}
+          stroke-linecap="round" opacity={0.8 * (1 - p)} />;
       })}
       {/* fan and wind */}
       {c.wind && (
         <g data-testid="fan">
-          <rect x="4" y={BOTTOM - wall - 22} width="4" height={wall + 24} fill="#64748b" />
-          <circle cx="6" cy={BOTTOM - wall - 24} r="9" fill="#e2e8f0" stroke="#475569" stroke-width="1.5" />
-          <path d={`M6 ${BOTTOM - wall - 24} l6 -3 M6 ${BOTTOM - wall - 24} l-3 6 M6 ${BOTTOM - wall - 24} l-3 -5`} stroke="#475569" stroke-width="2" stroke-linecap="round" />
+          <rect x="1" y={BOTTOM + 19.5} width="18" height="3.5" rx="1.5" fill="#475569" />
+          <rect x="8.4" y={fanY} width="3.2" height={BOTTOM + 20 - fanY} fill="#64748b" />
+          <circle cx="10" cy={fanY} r="10.5" fill="#f1f5f9" stroke="#475569" stroke-width="1.5" />
+          <g transform={`rotate(${spin} 10 ${fanY})`}>
+            {[0, 120, 240].map((a) => (
+              <path key={a} d={`M10 ${fanY} c3 -1.5 6.5 -5 4 -8.4 c-3 -1 -5.5 3.4 -4 8.4 Z`} fill="#94a3b8" stroke="#475569" stroke-width="0.6" transform={`rotate(${a} 10 ${fanY})`} />
+            ))}
+          </g>
+          <circle cx="10" cy={fanY} r="2" fill="#334155" />
           {[0, 1, 2].map((k) => {
             const y = BOTTOM - wall - 30 + k * 8;
             const shift = reducedMotion ? 0 : ((hours * 5 + k * 0.3) % 1) * 14;
-            return <path key={k} d={`M${20 + shift} ${y} h${44 + k * 14} q8 0 8 6`} fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />;
+            return <path key={k} d={`M${24 + shift} ${y} h${44 + k * 14} q8 0 8 6`} fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />;
           })}
         </g>
       )}

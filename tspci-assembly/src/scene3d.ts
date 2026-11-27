@@ -3,10 +3,13 @@
 // short animation (at once with reduced motion). Turn the view by dragging (mouse, touch) or with the keyboard
 // (turn/resetView); a click picks a part by raycasting. Without WebGL the constructor throws and the interaction
 // shows the parts list only. Renders on demand: a frame per change, a loop only while a part moves.
+// Light: a sky light, a sun that casts soft shadows on the parts and on the floor, and a fill from the viewer's side.
+// The floor is a grid that fades out, with the shadows on it; wood has a grain.
 import {
-  AmbientLight, Box3, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, EdgesGeometry, ExtrudeGeometry,
-  GridHelper, Group, HemisphereLight, LineBasicMaterial, LineSegments, Material, Mesh, MeshStandardMaterial, Object3D, Path,
-  PerspectiveCamera, Raycaster, Scene, Shape as ThreeShape, SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
+  Box3, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, EdgesGeometry,
+  ExtrudeGeometry, Group, HemisphereLight, LatheGeometry, LineBasicMaterial, LineSegments, Material, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, Object3D, PCFSoftShadowMap, Path, PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, Scene, ShadowMaterial,
+  Shape as ThreeShape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { COLORS, Part, Vec, startPositions } from "./assembly";
@@ -49,14 +52,40 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 const toVector = (v: Vec) => new Vector3(v[0], v[1], v[2]);
 const DEG = Math.PI / 180;
 
+// the sun stands to the left of where the camera starts: the shadows fall to the right, in sight
+const SUN = new Vector3(-0.5, 0.8, 0.35).normalize();
+const lathe = (points: [number, number][], segments = 32) => new LatheGeometry(points.map(([r, y]) => new Vector2(r, y)), segments);
+
+/** A box whose texture runs along the longer side of every face, at the same scale on all of them (the grain of wood). */
+const boxGeometry = (a: number, b: number, c: number) => {
+  const g = new BoxGeometry(a, b, c);
+  const uv = g.getAttribute("uv");
+  // BoxGeometry's faces, four corners each: ±x (c wide, b high), ±y (a wide, c high), ±z (a wide, b high)
+  const dims: [number, number][] = [[c, b], [c, b], [a, c], [a, c], [a, b], [a, b]];
+  dims.forEach(([w, h], face) => {
+    for (let i = face * 4; i < face * 4 + 4; i++) {
+      const u = uv.getX(i) * w, v = uv.getY(i) * h;
+      // each face starts somewhere else in the grain
+      if (w >= h) uv.setXY(i, u / 6 + face * 0.37, v / 6 + face * 0.61);
+      else uv.setXY(i, v / 6 + face * 0.37, u / 6 + face * 0.61);
+    }
+  });
+  return g;
+};
+
+type Piece = { geometry: BufferGeometry; edges?: boolean; /** a slot or a hole: drawn dark */ ink?: boolean };
+
 /** The geometries of one shape, standing along y around the origin. */
-const geometriesOf = (part: Part): { geometry: BufferGeometry; offset?: number; edges?: boolean }[] => {
+const geometriesOf = (part: Part): Piece[] => {
   const [a = 1, b = 1, c = 1] = part.size;
   switch (part.shape) {
     case "box":
-      return [{ geometry: new BoxGeometry(a, b, c), edges: true }];
-    case "cylinder":
-      return [{ geometry: new CylinderGeometry(a, a, b, 32) }];
+      return [{ geometry: boxGeometry(a, b, c), edges: true }];
+    case "cylinder": {
+      // a small chamfer at both ends
+      const k = Math.min(a * 0.18, b * 0.12);
+      return [{ geometry: lathe([[0, -b / 2], [a - k, -b / 2], [a, -b / 2 + k], [a, b / 2 - k], [a - k, b / 2], [0, b / 2]]) }];
+    }
     case "tube": {
       const outer = new ThreeShape();
       outer.absarc(0, 0, a, 0, Math.PI * 2, false);
@@ -73,17 +102,59 @@ const geometriesOf = (part: Part): { geometry: BufferGeometry; offset?: number; 
       g.rotateX(Math.PI / 2);
       return [{ geometry: g }];
     }
-    case "hex":
-      return [{ geometry: new CylinderGeometry(a, a, b, 6), edges: true }];
+    case "hex": {
+      // a nut: six flats around a hole
+      const outer = new ThreeShape();
+      for (let i = 0; i < 6; i++) outer[i ? "lineTo" : "moveTo"](a * Math.cos((i * Math.PI) / 3), a * Math.sin((i * Math.PI) / 3));
+      outer.closePath();
+      const hole = new Path();
+      hole.absarc(0, 0, a * 0.5, 0, Math.PI * 2, true);
+      outer.holes.push(hole);
+      const g = new ExtrudeGeometry(outer, { depth: b, bevelEnabled: false, curveSegments: 24 });
+      g.rotateX(-Math.PI / 2);
+      g.translate(0, -b / 2, 0);
+      return [{ geometry: g, edges: true }];
+    }
     case "screw": {
-      const head = new CylinderGeometry(a * 2.2, a * 2.2, a * 1.1, 20);
-      head.translate(0, b / 2 + a * 0.55, 0);
-      return [{ geometry: new CylinderGeometry(a, a * 0.7, b, 12) }, { geometry: head }];
+      // a point, a thread, a short neck and a pan head with a cross slot
+      const profile: [number, number][] = [[0, -b / 2], [a * 0.72, -b / 2 + a * 1.3]];
+      const top = b / 2 - a * 0.5, pitch = a * 0.62;
+      for (let y = -b / 2 + a * 1.3; y + pitch <= top; y += pitch) profile.push([a, y + pitch / 2], [a * 0.72, y + pitch]);
+      profile.push([a * 0.8, top], [a * 0.8, b / 2], [a * 2.2, b / 2], [a * 2.2, b / 2 + a * 0.35], [a * 1.85, b / 2 + a * 0.8], [a * 1.1, b / 2 + a * 1.05], [0, b / 2 + a * 1.1]);
+      const slot = (turned: boolean) => {
+        const g = new BoxGeometry(turned ? a * 0.4 : a * 2.5, a * 0.3, turned ? a * 2.5 : a * 0.4);
+        g.translate(0, b / 2 + a * 1.0, 0);
+        return { geometry: g, ink: true };
+      };
+      return [{ geometry: lathe(profile, 20) }, slot(false), slot(true)];
     }
     case "cone":
       return [{ geometry: new ConeGeometry(a, b, 32) }];
     case "sphere":
-      return [{ geometry: new SphereGeometry(a, 28, 18) }];
+      return [{ geometry: new SphereGeometry(a, 32, 20) }];
+    case "hinge": {
+      // a butt hinge, open at a right angle: three knuckles around a pin, a leaf towards −z and a leaf towards −x
+      const pieces: Piece[] = [];
+      const add = (geometry: BufferGeometry, x: number, y: number, z: number, ink = false) => pieces.push({ geometry: geometry.translate(x, y, z), ink });
+      const gap = b * 0.03, knuckle = b / 3 - gap;
+      for (const y of [-b / 3, 0, b / 3]) add(lathe([[0, -knuckle / 2], [a * 0.9, -knuckle / 2], [a, -knuckle / 2 + a * 0.1], [a, knuckle / 2 - a * 0.1], [a * 0.9, knuckle / 2], [0, knuckle / 2]], 20), 0, y, 0);
+      add(new CylinderGeometry(a * 0.5, a * 0.5, b + a * 0.35, 16), 0, 0, 0);
+      const wide = a * 4.4, thick = a * 0.3;
+      add(new BoxGeometry(thick, b, wide), -a + thick / 2, 0, -wide / 2);
+      add(new BoxGeometry(wide, b, thick), -wide / 2, 0, 0);
+      // the screw holes of the leaf in sight
+      for (const y of [-b * 0.27, b * 0.27]) add(new CylinderGeometry(a * 0.38, a * 0.38, thick * 0.3, 14).rotateZ(Math.PI / 2), -a + thick, y, -wide * 0.6, true);
+      return pieces;
+    }
+    case "knob": {
+      // a rose against the door, a stem and a ball
+      const profile: [number, number][] = [[0, 0], [a * 0.78, 0], [a * 0.78, a * 0.1], [a * 0.42, a * 0.22], [a * 0.33, a * 0.42], [a * 0.33, a * 0.62]];
+      for (let i = 0; i <= 14; i++) {
+        const t = (-70 + (160 * i) / 14) * DEG;
+        profile.push([Math.max(0, a * Math.cos(t)), a * 1.56 + a * Math.sin(t)]);
+      }
+      return [{ geometry: lathe(profile) }];
+    }
   }
 };
 
@@ -92,7 +163,10 @@ export class AssemblyScene {
   private scene = new Scene();
   private camera = new PerspectiveCamera(35, 1.6, 0.1, 400);
   private world = new Group();
-  private floor: GridHelper | null = null;
+  private floor: Group | null = null;
+  private sun = new DirectionalLight(0xffffff, 2);
+  private inkMaterial = new MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 });
+  private wood: CanvasTexture | null = null;
   private slots: Slot[] = [];
   private geometries: BufferGeometry[] = [];
   private materials: Material[] = [];
@@ -118,6 +192,8 @@ export class AssemblyScene {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.setClearColor(0x000000, 0);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
     const canvas = this.renderer.domElement;
     canvas.style.display = "block";
     canvas.style.width = "100%";
@@ -126,13 +202,14 @@ export class AssemblyScene {
     canvas.setAttribute("aria-hidden", "true");
     host.appendChild(canvas);
 
-    this.scene.add(new HemisphereLight(0xffffff, 0xd6cfc4, 1.6));
-    this.scene.add(new AmbientLight(0xffffff, 0.35));
-    const sun = new DirectionalLight(0xffffff, 1.6);
-    sun.position.set(6, 12, 9);
-    this.scene.add(sun);
-    const fill = new DirectionalLight(0xffffff, 0.5);
-    fill.position.set(-8, 4, -6);
+    this.scene.add(new HemisphereLight(0xffffff, 0xd6cfc4, 1.25));
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.normalBias = 0.02;
+    this.scene.add(this.sun, this.sun.target);
+    const fill = new DirectionalLight(0xffffff, 0.6); // from the viewer's side, on the faces the sun does not reach
+    fill.position.set(8, 5, 6);
     this.scene.add(fill);
     this.scene.add(this.world);
 
@@ -175,10 +252,7 @@ export class AssemblyScene {
 
   private clearWorld() {
     this.generation++;
-    if (this.floor) {
-      this.floor.geometry.dispose();
-      (this.floor.material as Material).dispose();
-    }
+    this.disposeFloor();
     this.geometries.forEach((g) => g.dispose());
     this.materials.forEach((m) => m.dispose());
     this.geometries = [];
@@ -188,11 +262,53 @@ export class AssemblyScene {
     this.floor = null;
   }
 
+  private disposeFloor() {
+    this.floor?.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      const material = mesh.material as MeshBasicMaterial;
+      material.map?.dispose();
+      material.dispose();
+    });
+  }
+
+  /** The grain of wood: light and dark streaks along u, to multiply a wood colour with. */
+  private woodTexture() {
+    if (this.wood) return this.wood;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const g = canvas.getContext("2d");
+    if (g) {
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, 256, 256);
+      // always the same streaks: a small generator instead of Math.random
+      let seed = 7;
+      const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+      for (let i = 0; i < 90; i++) {
+        const y = random() * 256, wave = 1 + random() * 3, shade = 150 + Math.round(random() * 70);
+        g.strokeStyle = `rgba(${shade},${shade - 25},${shade - 55},${0.1 + random() * 0.22})`;
+        g.lineWidth = 0.6 + random() * 1.8;
+        g.beginPath();
+        for (let x = 0; x <= 256; x += 16) g[x ? "lineTo" : "moveTo"](x, y + Math.sin((x / 256) * Math.PI * 2) * wave);
+        g.stroke();
+      }
+    }
+    this.wood = new CanvasTexture(canvas);
+    this.wood.colorSpace = SRGBColorSpace;
+    this.wood.wrapS = this.wood.wrapT = RepeatWrapping;
+    this.wood.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    return this.wood;
+  }
+
   private shapeOf(part: Part, material: Material, withEdges: boolean) {
     const holder = new Group();
-    for (const { geometry, edges } of geometriesOf(part)) {
+    const real = material !== this.ghostMaterial;
+    for (const { geometry, edges, ink } of geometriesOf(part)) {
       this.geometries.push(geometry);
-      holder.add(new Mesh(geometry, material));
+      const mesh = new Mesh(geometry, ink && real ? this.inkMaterial : material);
+      mesh.castShadow = mesh.receiveShadow = real;
+      holder.add(mesh);
       if (edges && withEdges) {
         const e = new EdgesGeometry(geometry, 30);
         this.geometries.push(e);
@@ -207,7 +323,10 @@ export class AssemblyScene {
     this.clearWorld();
     const starts = startPositions(parts);
     parts.forEach((part, i) => {
-      const material = new MeshStandardMaterial({ color: COLORS[part.color] ?? COLORS.wood, roughness: part.color.includes("teel") || part.color === "brass" ? 0.38 : 0.72, metalness: part.color.includes("teel") || part.color === "brass" ? 0.55 : 0 });
+      // metal shines a little (there is no surrounding to mirror, so it is not made a full metal); wood has a grain
+      const metal = part.color.includes("teel") || part.color === "brass";
+      const wood = part.color.toLowerCase().includes("wood") && part.shape === "box";
+      const material = new MeshStandardMaterial({ color: COLORS[part.color] ?? COLORS.wood, roughness: metal ? 0.32 : 0.72, metalness: metal ? 0.3 : 0, map: wood ? this.woodTexture() : null });
       this.materials.push(material);
       const group = new Group();
       group.userData = { id: part.id };
@@ -242,13 +361,51 @@ export class AssemblyScene {
     const radius = Math.max(1, box.getSize(new Vector3()).length() / 2);
     if (this.floor) {
       this.world.remove(this.floor);
-      this.floor.geometry.dispose();
-      (this.floor.material as Material).dispose();
+      this.disposeFloor();
     }
-    const span = Math.ceil(radius * 2.4);
-    this.floor = new GridHelper(span, Math.max(4, Math.round(span)), 0xc8c1b5, 0xe4ded3);
+    // the floor: a grid of 1 by 1 that fades out towards its rim, and on it the shadows
+    const reach = Math.ceil(radius * 1.5);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1024;
+    const g = canvas.getContext("2d");
+    if (g) {
+      const unit = 1024 / (2 * reach);
+      g.strokeStyle = "#cdc6ba";
+      g.lineWidth = 1.25;
+      g.beginPath();
+      for (let i = -reach; i <= reach; i++) {
+        g.moveTo(512 + i * unit, 0);
+        g.lineTo(512 + i * unit, 1024);
+        g.moveTo(0, 512 + i * unit);
+        g.lineTo(1024, 512 + i * unit);
+      }
+      g.stroke();
+      const fade = g.createRadialGradient(512, 512, 512 * 0.35, 512, 512, 512);
+      fade.addColorStop(0, "rgba(0,0,0,1)");
+      fade.addColorStop(1, "rgba(0,0,0,0)");
+      g.globalCompositeOperation = "destination-in";
+      g.fillStyle = fade;
+      g.fillRect(0, 0, 1024, 1024);
+    }
+    const grid = new CanvasTexture(canvas);
+    grid.colorSpace = SRGBColorSpace;
+    grid.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const lines = new Mesh(new CircleGeometry(reach, 64), new MeshBasicMaterial({ map: grid, transparent: true, depthWrite: false }));
+    const shadows = new Mesh(new PlaneGeometry(reach * 4, reach * 4), new ShadowMaterial({ opacity: 0.2 }));
+    shadows.receiveShadow = true;
+    shadows.position.z = 0.01;
+    this.floor = new Group().add(lines, shadows);
+    this.floor.rotation.x = -Math.PI / 2;
     this.floor.position.set(centre.x, box.min.y - 0.05, centre.z);
     this.world.add(this.floor);
+    this.sun.target.position.copy(centre);
+    this.sun.position.copy(centre).addScaledVector(SUN, radius * 3);
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -radius * 1.3;
+    sc.right = sc.top = radius * 1.3;
+    sc.near = radius * 0.5;
+    sc.far = radius * 6;
+    sc.updateProjectionMatrix();
     this.target.copy(centre);
     const fit = radius / Math.sin((this.camera.fov * DEG) / 2);
     this.start = { theta: 0.55, phi: 1.12, radius: fit * 0.78 };
@@ -282,6 +439,7 @@ export class AssemblyScene {
     model.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
+      mesh.castShadow = mesh.receiveShadow = true;
       this.geometries.push(mesh.geometry);
       (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((m) => this.materials.push(m));
     });
@@ -570,6 +728,8 @@ export class AssemblyScene {
     this.clearWorld();
     this.ghostMaterial.dispose();
     this.edgeMaterial.dispose();
+    this.inkMaterial.dispose();
+    this.wood?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     canvas.remove();

@@ -36,6 +36,15 @@ export type PartDef = {
   opacity?: number;
   /** a volume with other parts inside (the vitreous body, the cytoplasm): a click goes to the part inside it */
   volume?: boolean;
+  /** how the surface looks: clear and shiny as glass, or moist; without it the part is matt */
+  finish?: "glass" | "gloss";
+  /** a drawing on the part instead of one flat colour (the fibres of the iris) */
+  pattern?: "iris";
+  /**
+   * where the part's marker points, on the part itself; without it the middle of the first piece. Not on the side
+   * the cut-away removes, or the marker goes with it.
+   */
+  anchor?: Vec3;
 };
 
 export type ModelId = "eye" | "flower" | "cell" | "bike";
@@ -93,11 +102,11 @@ const EYE: ModelDef = {
   correct: ["lens"],
   parts: [
     {
-      id: "cornea", name: { en: "Cornea", nl: "Hoornvlies" }, color: "#9fd3ee", opacity: 0.35, explode: [0, 0, 1.1],
+      id: "cornea", name: { en: "Cornea", nl: "Hoornvlies" }, color: "#9fd3ee", opacity: 0.35, explode: [0, 0, 1.1], finish: "glass", anchor: [0, 0.2, 1.059],
       pieces: [{ shape: { kind: "sphere", r: 0.45, theta: [0, 0.9] }, at: [0, 0, 0.656], turn: FRONT }],
     },
     {
-      id: "iris", name: { en: "Iris", nl: "Regenboogvlies (iris)" }, color: "#3f7fbf", explode: [0, 0, 0.7],
+      id: "iris", name: { en: "Iris", nl: "Regenboogvlies (iris)" }, color: "#3f7fbf", explode: [0, 0, 0.7], pattern: "iris", anchor: [0, -0.25, 0.891],
       pieces: [{ shape: { kind: "ring", inner: 0.13, outer: 0.36, thick: 0.02 }, at: [0, 0, 0.88], turn: FRONT }],
     },
     {
@@ -106,7 +115,7 @@ const EYE: ModelDef = {
       pieces: [{ shape: { kind: "cylinder", r: 0.13, h: 0.012 }, at: [0, 0, 0.88], turn: FRONT }],
     },
     {
-      id: "lens", name: { en: "Lens", nl: "Ooglens" }, color: "#f2dc8c", opacity: 0.9, explode: [0, 0, 0.45],
+      id: "lens", name: { en: "Lens", nl: "Ooglens" }, color: "#f2dc8c", opacity: 0.9, explode: [0, 0, 0.45], finish: "glass",
       pieces: [{ shape: { kind: "sphere", r: 0.32 }, at: [0, 0, 0.7], scale: [1, 1, 0.5] }],
     },
     {
@@ -114,15 +123,15 @@ const EYE: ModelDef = {
       pieces: [{ shape: { kind: "sphere", r: 0.9 }, at: [0, 0, -0.15], scale: [1, 1, 0.78] }],
     },
     {
-      id: "retina", name: { en: "Retina", nl: "Netvlies" }, color: "#df7a62", explode: [0, 0, -0.25],
+      id: "retina", name: { en: "Retina", nl: "Netvlies" }, color: "#df7a62", explode: [0, 0, -0.25], anchor: [0, 0.573, -0.764],
       pieces: [{ shape: { kind: "sphere", r: 0.955, theta: [1.05, PI - 1.05] }, turn: FRONT }],
     },
     {
-      id: "sclera", name: { en: "Sclera", nl: "Harde oogrok" }, color: "#f1ece2", explode: [0, 0, -0.5],
+      id: "sclera", name: { en: "Sclera", nl: "Harde oogrok" }, color: "#f1ece2", explode: [0, 0, -0.5], finish: "gloss", anchor: [0, 0.87, -0.5],
       pieces: [{ shape: { kind: "sphere", r: 1, theta: [0.36, PI - 0.36] }, turn: FRONT }],
     },
     {
-      id: "opticNerve", name: { en: "Optic nerve", nl: "Oogzenuw" }, color: "#f0b35e", explode: [0, 0, -0.9],
+      id: "opticNerve", name: { en: "Optic nerve", nl: "Oogzenuw" }, color: "#f0b35e", explode: [0, 0, -0.9], anchor: [0.15, 0.15, -1.4],
       pieces: [{ shape: { kind: "cylinder", r: 0.15, h: 0.8 }, at: [0.15, 0, -1.28], turn: FRONT }],
     },
   ],

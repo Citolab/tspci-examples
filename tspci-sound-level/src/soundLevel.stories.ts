@@ -194,6 +194,16 @@ export const View2D: Story = {
   },
 };
 
+/** The speaker at 50 W, the listener at 400 m (example.png). */
+export const Example: Story = {
+  args: { width: 680, state: JSON.stringify({ state: { power: 50, distance: 400, tried: [{ power: 50, distance: 400 }] } }) },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    expect(level(canvas)).toBe("74.0dB");
+    expect(canvas.getByTestId("comparison")).toHaveTextContent("louder than conversation");
+  },
+};
+
 export const RestoresState: Story = {
   play: async ({ canvasElement }) => {
     const first = await openPci(canvasElement);

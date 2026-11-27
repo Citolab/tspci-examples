@@ -3,8 +3,11 @@
  * scaffold, a warehouse, a kitchen and a workshop. Every hazard has an unsafe and a safe version (`unsafe(id)`): the
  * author's choice of hazards decides which one the pupil sees. Where the spots are, and their texts, is in scenes.ts.
  * Nothing here is copied from a photo or a safety sign: the signs are plain shapes with text.
+ * For some depth the walls, floors and the sky are gradients (`paint`, with an id of their own per picture), and people
+ * and loose things have a soft shadow where they stand. A shadow is never a spot: it only says "this stands here".
  */
 import type { ComponentChildren } from "preact";
+import { useId } from "preact/hooks";
 import type { SceneId } from "./scenes";
 
 export const INK = "#1f2937";
@@ -19,7 +22,15 @@ export type PictureTexts = {
   firstAid: string;
 };
 
-type SceneProps = { unsafe: (id: string) => boolean; t: PictureTexts };
+/** The gradients of a picture: `paint("sky")` is the fill for the sky. */
+type Paint = (name: "sky" | "sand" | "wall" | "floor" | "glass" | "warm" | "tiles" | "lino" | "plaster" | "concrete") => string;
+
+type SceneProps = { unsafe: (id: string) => boolean; t: PictureTexts; paint: Paint };
+
+/** The soft shadow of something that stands on the ground at (x, y). */
+const Shadow = ({ x, y, rx, ry = Math.max(3, rx * 0.14) }: { x: number; y: number; rx: number; ry?: number }) => (
+  <ellipse cx={x} cy={y} rx={rx} ry={ry} fill="#0f172a" fill-opacity="0.16" stroke="none" />
+);
 
 // ---- people and things that come back ----
 
@@ -39,10 +50,12 @@ type PersonProps = {
   belt?: boolean;
   /** the hands, relative to the feet, in the person's own units (a person is about 120 high) */
   hands?: [number, number][];
+  /** no shadow at the feet: for someone who sits in something */
+  seated?: boolean;
 };
 
 /** A person, from the front, standing at (x, y) (the feet). */
-function Person({ x, y, s = 1, skin = "#f1c27d", hair = "#4b2e1a", shirt = "#3b82f6", trousers = "#334155", helmet = null, vest, goggles, scarf, belt, hands }: PersonProps) {
+function Person({ x, y, s = 1, skin = "#f1c27d", hair = "#4b2e1a", shirt = "#3b82f6", trousers = "#334155", helmet = null, vest, goggles, scarf, belt, hands, seated }: PersonProps) {
   const [left, right] = hands ?? [[-21, -52], [21, -52]];
   const arm = (sx: number, [hx, hy]: [number, number]) => (
     <>
@@ -53,6 +66,7 @@ function Person({ x, y, s = 1, skin = "#f1c27d", hair = "#4b2e1a", shirt = "#3b8
   );
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`} stroke={INK} stroke-width="2" stroke-linejoin="round">
+      {!seated && <Shadow x={2} y={0} rx={24} ry={4.5} />}
       <rect x="-12" y="-50" width="10" height="46" fill={trousers} />
       <rect x="2" y="-50" width="10" height="46" fill={trousers} />
       <ellipse cx="-8" cy="-3" rx="8" ry="4" fill="#111827" />
@@ -60,6 +74,7 @@ function Person({ x, y, s = 1, skin = "#f1c27d", hair = "#4b2e1a", shirt = "#3b8
       {arm(-13, left)}
       {arm(13, right)}
       <rect x="-16" y="-90" width="32" height="44" rx="9" fill={shirt} />
+      <path d="M7 -88 Q15 -88 15 -80 V-55 Q15 -47 7 -47 Z" fill="#0f172a" fill-opacity="0.12" stroke="none" />
       {vest && (
         <>
           <rect x="-15" y="-88" width="30" height="40" rx="7" fill="#f97316" />
@@ -165,7 +180,7 @@ const Label = ({ x, y, size, fill = "#fff", children }: { x: number; y: number; 
 
 // ---- the building site ----
 
-function Scaffold({ unsafe, t }: SceneProps) {
+function Scaffold({ unsafe, t, paint }: SceneProps) {
   const posts = [160, 380];
   // the mortar of the wall: rows of bricks, every other row half a brick on
   const mortar: string[] = [];
@@ -176,11 +191,21 @@ function Scaffold({ unsafe, t }: SceneProps) {
   const ladderUnsafe = unsafe("ladder");
   return (
     <g stroke={INK} stroke-width="2" stroke-linejoin="round">
-      <rect width="800" height="500" fill="#dbeafe" stroke="none" />
+      <rect width="800" height="500" fill={paint("sky")} stroke="none" />
       <Cloud x={110} y={62} />
       <Cloud x={470} y={44} />
-      <rect y="300" width="800" height="200" fill="#ead9b0" stroke="none" />
+      {/* far away: trees and roofs along the horizon */}
+      <path d="M0 300 V284 q18 -16 40 -4 q16 -18 44 -6 q10 -10 26 -2 V300 Z M196 300 V288 h26 l14 -12 l14 12 h22 v12 Z M392 300 q8 -20 30 -12 q14 -14 34 -2 q16 -8 26 14 Z"
+        fill="#c5dcc0" stroke="none" />
+      <rect y="300" width="800" height="200" fill={paint("sand")} stroke="none" />
       <path d="M0 300 H800" stroke="#c9b48a" />
+      <path d="M40 352 h46 M300 338 h60 M610 420 h54 M120 486 h70 M520 492 h44" stroke="#d3bd8c" stroke-width="2" stroke-linecap="round" />
+      {/* where things stand */}
+      <path d="M548 382 H790 V392 H536 Z" fill="#0f172a" fill-opacity="0.13" stroke="none" />
+      <Shadow x={270} y={417} rx={132} ry={7} />
+      <Shadow x={62} y={325} rx={16} ry={3} />
+      <Shadow x={759} y={477} rx={42} ry={5} />
+      <Shadow x={150} y={478} rx={36} ry={5} />
 
       {/* the building, half built */}
       <path d="M560 382 V150 H612 V134 H700 V120 H790 V382 Z" fill="#c8643c" />
@@ -198,6 +223,7 @@ function Scaffold({ unsafe, t }: SceneProps) {
       {/* the ladder against the building: on a bucket, or on the ground and tied */}
       {ladderUnsafe ? (
         <>
+          <Shadow x={493} y={429} rx={30} ry={5} />
           <path d="M479 392 H507 L514 428 H472 Z" fill="#f97316" />
           <path d="M470 428 H516" stroke-width="4" />
           <Ladder foot={[493, 392]} top={[548, 150]} />
@@ -301,18 +327,24 @@ function Scaffold({ unsafe, t }: SceneProps) {
 
 // ---- the warehouse ----
 
-function Warehouse({ unsafe, t }: SceneProps) {
+function Warehouse({ unsafe, t, paint }: SceneProps) {
   const forkY = unsafe("underForks") ? 262 : 378;
   const bay = (x: number, y: number, layers: number) =>
     Array.from({ length: layers }, (_, layer) => [0, 39, 78].map((dx) => <Box key={`${x}-${y}-${layer}-${dx}`} x={x + dx} y={y - 28 * (layer + 1)} />));
   return (
     <g stroke={INK} stroke-width="2" stroke-linejoin="round">
-      <rect width="800" height="388" fill="#e2e8f0" stroke="none" />
-      <rect x="380" y="22" width="90" height="40" fill="#bae6fd" />
-      <rect x="520" y="22" width="90" height="40" fill="#bae6fd" />
-      <rect y="388" width="800" height="112" fill="#cbd5e1" stroke="none" />
+      <rect width="800" height="388" fill={paint("wall")} stroke="none" />
+      <rect x="380" y="22" width="90" height="40" fill={paint("glass")} />
+      <rect x="520" y="22" width="90" height="40" fill={paint("glass")} />
+      <path d="M425 22 V62 M565 22 V62" stroke-width="1.5" />
+      <rect y="388" width="800" height="112" fill={paint("floor")} stroke="none" />
       <path d="M0 388 H800" />
       <path d="M0 396 H800" stroke="#eab308" stroke-width="4" />
+      {/* where things stand */}
+      <Shadow x={176} y={391} rx={166} ry={5} />
+      <Shadow x={546} y={409} rx={86} ry={7} />
+      <Shadow x={276} y={483} rx={72} ry={5} />
+      <Shadow x={106} y={481} rx={76} ry={5} />
 
       {/* the racking: the top shelf left (a look-alike) and right (overloaded or not) */}
       {[30, 170, 310].map((x) => <rect key={x} x={x} y="30" width="10" height="360" fill="#2563eb" />)}
@@ -364,7 +396,7 @@ function Warehouse({ unsafe, t }: SceneProps) {
       <path d="M648 260 C664 262 664 290 656 300" fill="none" stroke-width="3" />
 
       {/* the forklift: the forks up with a person under them, or down */}
-      <Person x={548} y={336} s={0.95} helmet="#facc15" belt shirt="#0ea5e9" hands={[[-37, -76], [-33, -72]]} />
+      <Person x={548} y={336} s={0.95} seated helmet="#facc15" belt shirt="#0ea5e9" hands={[[-37, -76], [-33, -72]]} />
       <path d="M482 300 L486 198 M590 300 L586 198" stroke-width="6" />
       <rect x="474" y="192" width="124" height="9" fill="#374151" />
       <path d="M506 300 L514 264" stroke-width="4" />
@@ -402,6 +434,7 @@ function Warehouse({ unsafe, t }: SceneProps) {
         </g>
       ) : (
         <g>
+          <Shadow x={586} y={463} rx={34} ry={4} />
           <rect x="560" y="452" width="52" height="10" fill="#64748b" />
           <rect x="570" y="416" width="32" height="38" rx="4" fill="#2563eb" />
           <ellipse cx="586" cy="416" rx="16" ry="4" fill="#1e40af" />
@@ -439,7 +472,7 @@ function Warehouse({ unsafe, t }: SceneProps) {
 
 // ---- the kitchen ----
 
-function Kitchen({ unsafe, t }: SceneProps) {
+function Kitchen({ unsafe, t, paint }: SceneProps) {
   const tiles: string[] = [];
   for (let y = 152; y < 236; y += 28) tiles.push(`M0 ${y} H800`);
   for (let x = 40; x < 800; x += 40) tiles.push(`M${x} 124 V236`);
@@ -448,10 +481,10 @@ function Kitchen({ unsafe, t }: SceneProps) {
   for (let x = 50; x < 800; x += 50) floor.push(`M${x} 344 V500`);
   return (
     <g stroke={INK} stroke-width="2" stroke-linejoin="round">
-      <rect width="800" height="344" fill="#fdf6e3" stroke="none" />
-      <rect y="124" width="800" height="112" fill="#e0f2fe" stroke="none" />
+      <rect width="800" height="344" fill={paint("warm")} stroke="none" />
+      <rect y="124" width="800" height="112" fill={paint("tiles")} stroke="none" />
       <path d={tiles.join(" ")} stroke="#bfdbfe" stroke-width="1.5" />
-      <rect y="344" width="800" height="156" fill="#e5e7eb" stroke="none" />
+      <rect y="344" width="800" height="156" fill={paint("lino")} stroke="none" />
       <path d={floor.join(" ")} stroke="#cbd5e1" stroke-width="1.5" />
 
       {/* cupboards and the hood */}
@@ -595,7 +628,7 @@ function Kitchen({ unsafe, t }: SceneProps) {
 
 // ---- the workshop ----
 
-function Workshop({ unsafe, t }: SceneProps) {
+function Workshop({ unsafe, t, paint }: SceneProps) {
   const holes: string[] = [];
   for (let y = 58; y < 170; y += 14) for (let x = 34; x < 204; x += 14) holes.push(`M${x} ${y} h0.1`);
   const bottle = (x: number, tilt: boolean, chained: boolean) => (
@@ -613,8 +646,8 @@ function Workshop({ unsafe, t }: SceneProps) {
   );
   return (
     <g stroke={INK} stroke-width="2" stroke-linejoin="round">
-      <rect width="800" height="366" fill="#e7e5e4" stroke="none" />
-      <rect y="366" width="800" height="134" fill="#d6d3d1" stroke="none" />
+      <rect width="800" height="366" fill={paint("plaster")} stroke="none" />
+      <rect y="366" width="800" height="134" fill={paint("concrete")} stroke="none" />
       <path d="M0 366 H800" />
       <path d="M0 410 H800 M0 496 H800" stroke="#eab308" stroke-width="6" />
 
@@ -706,8 +739,42 @@ const SCENE_DRAWINGS: Record<SceneId, (props: SceneProps) => preact.JSX.Element>
   workshop: Workshop,
 };
 
+/** Top and bottom colour of each gradient; they run from the top of what they fill to its bottom. */
+const PAINTS: Record<Parameters<Paint>[0], [string, string]> = {
+  sky: ["#b9d6fb", "#f1f7ff"],
+  sand: ["#f0e2bd", "#dfc995"],
+  wall: ["#eef2f7", "#d8dfe9"],
+  floor: ["#d6dde7", "#bcc6d3"],
+  glass: ["#d9f1fd", "#a5dcf8"],
+  warm: ["#fffaea", "#f8edd0"],
+  tiles: ["#eaf6ff", "#d5ecfc"],
+  lino: ["#eceef1", "#d7dbe1"],
+  plaster: ["#efedeb", "#dedbd8"],
+  concrete: ["#dcd9d7", "#c7c3c0"],
+};
+
 /** The picture of a scene, with every hazard in `unsafe` drawn unsafe and the others safe. */
 export function ScenePicture({ scene, unsafe, t }: { scene: SceneId; unsafe: Set<string>; t: PictureTexts }) {
   const Drawing = SCENE_DRAWINGS[scene];
-  return <Drawing unsafe={(id) => unsafe.has(id)} t={t} />;
+  // ids of its own: two pictures can share a document
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  return (
+    <g>
+      <defs>
+        {Object.entries(PAINTS).map(([name, [top, bottom]]) => (
+          <linearGradient key={name} id={`${name}-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color={top} />
+            <stop offset="1" stop-color={bottom} />
+          </linearGradient>
+        ))}
+        <radialGradient id={`edge-${uid}`} cx="0.5" cy="0.45" r="0.75">
+          <stop offset="0.62" stop-color="#0f172a" stop-opacity="0" />
+          <stop offset="1" stop-color="#0f172a" stop-opacity="0.1" />
+        </radialGradient>
+      </defs>
+      <Drawing unsafe={(id) => unsafe.has(id)} t={t} paint={(name) => `url(#${name}-${uid})`} />
+      {/* a little darker towards the corners: the eye goes to the middle of the picture */}
+      <rect width="800" height="500" fill={`url(#edge-${uid})`} pointer-events="none" />
+    </g>
+  );
 }

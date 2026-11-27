@@ -285,6 +285,18 @@ export const TwoInstances: Story = {
   },
 };
 
+/** The cabinet up to and including the door, the shelf and the top still loose: the picture in the README (example.png). */
+export const Example: Story = {
+  args: { width: 1052, state: JSON.stringify({ state: { sequence: ["base", "sideLeft", "sideRight", "back", "hinges"], blocked: 0 }, log: [] }) },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    await place(canvas, "Door");
+    expect(status(canvas)).toBe("Door placed (step 6).");
+    // the focus off the list: a part with the focus is highlighted in the 3D view
+    action(canvas, "Take off", "Door").blur();
+  },
+};
+
 // --- Authoring mode: what an authoring system shows the item author (getAuthoringInstance)
 
 export const AuthoringMode: StoryObj<AuthoringArgs> = {
