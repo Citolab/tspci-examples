@@ -5,7 +5,7 @@ recreate a building shown in the item from its front, side and top view. Made wi
 [tspci](https://github.com/Citolab/tspci).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Citolab/tspci-examples/main/tspci-3d-blocks/example.png" alt="Bricks on a baseplate, with the label front" width="320">
+  <img src="https://raw.githubusercontent.com/Citolab/tspci-examples/main/tspci-3d-blocks/example.png" alt="Nine coloured bricks built on a green baseplate, with the label front under it and buttons to zoom in and out, to reset the zoom and to undo and redo beside it" width="320">
 </p>
 
 ## What it does
