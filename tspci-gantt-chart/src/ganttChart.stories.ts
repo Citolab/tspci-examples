@@ -309,3 +309,8 @@ export const Solution: Story = {
 
 /** Without a test, to try by hand (also with a finger on a tablet). */
 export const ToTry: Story = { name: "Gantt chart, to try" };
+
+/** The picture in the readme (example.png): the three tasks planned over three weeks. */
+export const Example: Story = {
+  args: { boundTo: { RESPONSE: response("", [[1, 2, 3, 4, 5, 8], [8, 9, 10, 11], [11, 12, 15]]) } },
+};

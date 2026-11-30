@@ -5,7 +5,7 @@
     "label": { "en": "Instruction above the chart", "nl": "Instructie boven de planning" }
   },
   "tasks": {
-    "default": "Task #1;#F00\nTask #2;#0F0\nTask #3;#00f",
+    "default": "Task #1;#0072B2\nTask #2;#D55E00\nTask #3;#009E73",
     "editor": "textarea",
     "label": { "en": "Tasks: one per line, as Task name;colour (e.g. #ffaa00)", "nl": "Taken: één per regel, als Naam van de taak;kleur (bijv. #ffaa00)" }
   },

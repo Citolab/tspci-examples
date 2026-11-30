@@ -50,7 +50,7 @@ systems. All but the first and last are the settings of the original.
 | setting                   | attribute                | default                                       | what                                                     |
 | ------------------------- | ------------------------ | --------------------------------------------- | -------------------------------------------------------- |
 | Instruction               | `data-prompt`            | `Plan the project: drag on a row …`           | above the chart; also its accessible name               |
-| Tasks                     | `data-tasks`             | `Task #1;#F00` `Task #2;#0F0` `Task #3;#00f`  | one per line, `Task name;colour`                         |
+| Tasks                     | `data-tasks`             | `Task #1;#0072B2` `Task #2;#D55E00` `Task #3;#009E73`  | one per line, `Task name;colour`                         |
 | Number of days            | `data-period`            | `30`                                          | 1–366                                                    |
 | Start date                | `data-start-date`        | `03/02/2026`                                  | `mm/dd/yyyy`; empty or anything else: today (as the original) |
 | Show week days            | `data-week-days`         | `true`                                        | a row with Mon, Tue, …                                   |
