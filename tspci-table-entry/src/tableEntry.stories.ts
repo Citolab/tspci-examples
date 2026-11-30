@@ -287,14 +287,15 @@ export const BoundResponse: Story = {
 export const Solution: Story = {
   args: {
     status: "solution",
-    properties: { language: "nl" },
     state: JSON.stringify({ state: { values: { "r2-c3": "17" } }, log: [] }),
-    responseDeclaration: { baseType: "string", cardinality: "ordered", correctResponse: { value: ["18.8", "9", "0.4"] } },
+    // the heights the instruction asks for, written as the table's own numbers are (9.0 is shown as 9: a trailing
+    // zero says nothing about the value, and a candidate who types either is right)
+    responseDeclaration: { baseType: "string", cardinality: "ordered", correctResponse: { value: ["18.8", "9.0", "0.4"] } },
   },
   play: async ({ canvasElement }) => {
     const { canvas, pci } = await openPci(canvasElement);
     // the correct response replaces the candidate's values, read-only
-    await waitFor(() => expect(values(canvas)).toEqual(["18,8", "9", "0,4"]));
+    await waitFor(() => expect(values(canvas)).toEqual(["18.8", "9", "0.4"]));
     for (const t of canvas.getAllByRole("textbox")) expect(t).toHaveAttribute("readonly");
     expect(pci.getResponse()).toEqual(list("18.8", "9", "0.4"));
   },
