@@ -442,17 +442,48 @@ const Train = ({ x, t }: { x: number; t: number }) => (
   </g>
 );
 
+/**
+ * The motorbike with Zoé on it, facing the way it goes. The wheels sit where the model says (GEOMETRY.motorbike),
+ * because the rim and the axle are points the candidate can trace, and Zoé's helmet is on the passenger's point.
+ */
 const Motorbike = ({ x, t }: { x: number; t: number }) => (
   <g transform={`translate(${x} 0)`}>
+    <ellipse cx="2.3" cy="-0.05" rx="2.2" ry="0.16" fill="#0f172a" opacity="0.13" />
+    {/* the exhaust, back from the engine */}
+    <path d="M2.2 -1.3 C1.6 -1.25 1.0 -1.05 0.45 -0.95 L0.4 -0.7 C1.0 -0.8 1.7 -1.0 2.25 -1.05 Z" fill="#cbd5e1" />
     <Wheel cx={1} r={1} t={t} train={false} />
     <Wheel cx={3.6} r={1} t={t} train={false} />
-    <path d="M1 -1 L2.3 -1.6 L3.6 -1 M2.3 -1.6 L3.3 -2.7 M3.0 -2.9 L3.6 -2.7" fill="none" stroke="#334155" stroke-width="0.14" stroke-linecap="round" />
-    <path d="M1.4 -2.05 Q2.3 -2.4 3.2 -2.1 L3.0 -1.6 L1.6 -1.6 Z" fill="#dc2626" />
-    <rect x="1.2" y="-2.2" width="1.2" height="0.25" rx="0.12" fill="#111827" />
-    {/* Zoé */}
-    <path d="M1.9 -2.1 L2.1 -3.2 M2.1 -2.9 L3.1 -2.75 M1.9 -2.1 L2.7 -1.9 L2.6 -1.3" fill="none" stroke="#7c3aed" stroke-width="0.26" stroke-linecap="round" stroke-linejoin="round" />
-    <circle cx="2.1" cy="-3.6" r="0.38" fill="#f59e0b" />
-    <path d="M2.1 -3.6 L2.48 -3.6 A0.38 0.38 0 0 1 2.3 -3.27 Z" fill="#1e293b" />
+    {/* the mudguards and the fork */}
+    <path d="M0.1 -1.35 A1.35 1.35 0 0 1 1.75 -1.6" fill="none" stroke="#b91c1c" stroke-width="0.2" stroke-linecap="round" />
+    <path d="M3.0 -1.75 A1.35 1.35 0 0 1 4.35 -1.3" fill="none" stroke="#b91c1c" stroke-width="0.2" stroke-linecap="round" />
+    <path d="M3.18 -2.5 L3.62 -1.05" stroke="#9ca3af" stroke-width="0.17" stroke-linecap="round" />
+    <path d="M1.45 -1.95 L1.05 -1.05" stroke="#9ca3af" stroke-width="0.15" stroke-linecap="round" />
+    {/* the engine */}
+    <path d="M2.05 -2.0 L3.0 -2.0 L3.05 -1.25 C3.0 -1.05 2.25 -1.02 2.1 -1.2 Z" fill="#64748b" />
+    {[-1.85, -1.68, -1.51].map((y) => <rect key={y} x="2.12" y={y} width="0.86" height="0.07" fill="#94a3b8" />)}
+    {/* the tank, the seat and the tail */}
+    <path
+      d="M1.05 -2.05 C1.0 -2.3 1.35 -2.42 1.95 -2.42 C2.35 -2.48 2.72 -2.62 3.0 -2.66
+         C3.26 -2.66 3.33 -2.44 3.22 -2.22 C3.0 -2.02 2.6 -1.97 2.2 -2.02
+         C1.8 -2.07 1.3 -2.0 1.05 -2.05 Z"
+      fill="#dc2626"
+    />
+    <path d="M1.05 -2.08 C1.0 -2.34 1.35 -2.46 1.95 -2.46 C2.14 -2.46 2.24 -2.36 2.18 -2.26 C1.8 -2.2 1.3 -2.13 1.05 -2.08 Z" fill="#111827" />
+    <path d="M2.5 -2.56 C2.7 -2.6 2.88 -2.63 3.0 -2.64" fill="none" stroke="#fca5a5" stroke-width="0.07" stroke-linecap="round" />
+    {/* the handlebar and the headlight */}
+    <path d="M3.2 -2.52 L3.26 -2.88" stroke="#4b5563" stroke-width="0.11" stroke-linecap="round" />
+    <path d="M2.92 -2.84 L3.3 -2.9" stroke="#4b5563" stroke-width="0.11" stroke-linecap="round" />
+    <circle cx="3.58" cy="-2.5" r="0.24" fill="#fde68a" stroke="#4b5563" stroke-width="0.07" />
+    {/* Zoé: her leg, her body, her arm to the grip, her helmet on the passenger's point */}
+    <path d="M2.02 -2.4 L2.78 -1.95 L2.56 -1.38" fill="none" stroke="#4c1d95" stroke-width="0.27" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M2.5 -1.3 l0.26 0.04 l-0.03 0.2 l-0.3 -0.03 Z" fill="#1f2937" />
+    <path d="M2.02 -3.3 L2.1 -3.02" stroke="#e8b98a" stroke-width="0.17" stroke-linecap="round" />
+    <path d="M1.8 -2.4 C1.76 -2.7 1.84 -2.96 1.96 -3.12 C2.06 -3.23 2.26 -3.19 2.3 -3.04 C2.34 -2.86 2.3 -2.6 2.28 -2.4 Z" fill="#7c3aed" />
+    <path d="M2.16 -3.0 L2.62 -2.92 L3.0 -2.8" fill="none" stroke="#8b5cf6" stroke-width="0.22" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="3.06" cy="-2.79" r="0.13" fill="#4c1d95" />
+    <circle cx="2.1" cy="-3.6" r="0.42" fill="#f59e0b" />
+    <path d="M2.1 -3.78 C2.36 -3.84 2.52 -3.72 2.52 -3.56 C2.52 -3.42 2.36 -3.36 2.16 -3.4 Z" fill="#1e293b" />
+    <path d="M2.08 -3.98 C2.34 -4.02 2.5 -3.94 2.54 -3.84" fill="none" stroke="#d97706" stroke-width="0.09" stroke-linecap="round" />
   </g>
 );
 
@@ -544,15 +575,50 @@ const Cow = ({ x, g }: { x: number; g: (typeof GEOMETRY)["train"] }) => {
   );
 };
 
+/**
+ * The bystander of the motorbike scene: Marc, sitting on his rock beside the road and watching it. His head is on the
+ * observer's point (x, bystanderHead); the rock stands on the line beside the road (bystanderBase). He wears the
+ * colour his trajectory is drawn in.
+ */
 const Marc = ({ x, g }: { x: number; g: (typeof GEOMETRY)["train"] }) => {
   const base = g.bystanderBase;
+  const hy = g.bystanderHead;
+  const SHIRT = "#b45309";
+  const SKIN = "#d6a77a";
   return (
     <g>
-      <path d={`M${x - 1.2} ${base} Q${x - 1.1} ${base - 1.3} ${x} ${base - 1.3} Q${x + 1.1} ${base - 1.3} ${x + 1.2} ${base} Z`} fill="#a8a29e" stroke="#78716c" stroke-width="0.05" />
-      <path d={`M${x} ${base - 1.3} L${x} ${g.bystanderHead + 0.4} M${x} ${base - 1.3} L${x + 0.6} ${base - 1.25} L${x + 0.7} ${base - 0.4} M${x} ${g.bystanderHead + 0.8} L${x + 0.5} ${base - 1.6}`}
-        fill="none" stroke="#b45309" stroke-width="0.26" stroke-linecap="round" stroke-linejoin="round" />
-      <circle cx={x} cy={g.bystanderHead} r="0.36" fill="#d6a77a" />
-      <path d={`M${x - 0.36} ${g.bystanderHead - 0.05} Q${x} ${g.bystanderHead - 0.6} ${x + 0.36} ${g.bystanderHead - 0.05} Z`} fill="#292524" />
+      <ellipse cx={x} cy={base} rx="1.4" ry="0.15" fill="#0f172a" opacity="0.14" />
+      {/* the rock: a boulder with a lit top and a shaded side */}
+      <path d={`M${x - 1.25} ${base} C${x - 1.34} ${base - 0.62} ${x - 1.0} ${base - 1.2} ${x - 0.38} ${base - 1.3}
+                C${x + 0.3} ${base - 1.42} ${x + 1.0} ${base - 1.08} ${x + 1.18} ${base - 0.5} L${x + 1.26} ${base} Z`} fill="#9d9892" />
+      <path d={`M${x - 1.0} ${base - 0.98} C${x - 0.66} ${base - 1.26} ${x + 0.2} ${base - 1.38} ${x + 0.74} ${base - 1.06}
+                C${x + 0.2} ${base - 0.92} ${x - 0.46} ${base - 0.86} ${x - 1.0} ${base - 0.98} Z`} fill="#c0bbb5" />
+      <path d={`M${x + 0.52} ${base - 0.46} C${x + 0.82} ${base - 0.58} ${x + 1.0} ${base - 0.42} ${x + 1.06} ${base - 0.2}`}
+        fill="none" stroke="#7d7872" stroke-width="0.06" stroke-linecap="round" />
+      <path d={`M${x - 0.78} ${base - 0.5} C${x - 0.56} ${base - 0.64} ${x - 0.34} ${base - 0.6} ${x - 0.22} ${base - 0.44}`}
+        fill="none" stroke="#7d7872" stroke-width="0.06" stroke-linecap="round" />
+      {/* his far arm and far leg, a shade back */}
+      <path d={`M${x - 0.02} ${hy + 0.78} L${x + 0.34} ${hy + 1.1}`} fill="none" stroke="#92400e" stroke-width="0.2" stroke-linecap="round" />
+      <path d={`M${x + 0.04} ${hy + 1.18} L${x + 0.6} ${hy + 1.34} L${x + 0.68} ${hy + 1.9}`} fill="none" stroke="#1e293b" stroke-width="0.22" stroke-linecap="round" stroke-linejoin="round" />
+      {/* his legs, bent over the edge of the rock, and his shoes */}
+      <path d={`M${x + 0.02} ${hy + 1.2} L${x + 0.66} ${hy + 1.4} L${x + 0.76} ${hy + 1.96}`} fill="none" stroke="#334155" stroke-width="0.25" stroke-linecap="round" stroke-linejoin="round" />
+      <path d={`M${x + 0.64} ${hy + 2.02} l0.26 0.02 l-0.02 0.17 l-0.3 -0.02 Z`} fill="#1e293b" />
+      <path d={`M${x + 0.56} ${hy + 1.96} l0.26 0.02 l-0.02 0.17 l-0.3 -0.02 Z`} fill="#0f172a" />
+      {/* his body, his near arm resting on his knee, and his head */}
+      <path d={`M${x - 0.26} ${hy + 1.24} C${x - 0.3} ${hy + 0.9} ${x - 0.24} ${hy + 0.6} ${x - 0.08} ${hy + 0.44}
+                C${x + 0.1} ${hy + 0.36} ${x + 0.28} ${hy + 0.5} ${x + 0.28} ${hy + 0.72}
+                C${x + 0.28} ${hy + 0.98} ${x + 0.24} ${hy + 1.14} ${x + 0.22} ${hy + 1.26} Z`} fill={SHIRT} />
+      <path d={`M${x + 0.12} ${hy + 0.76} C${x + 0.4} ${hy + 0.92} ${x + 0.54} ${hy + 1.12} ${x + 0.6} ${hy + 1.3}`}
+        fill="none" stroke="#c2660b" stroke-width="0.21" stroke-linecap="round" />
+      <circle cx={x + 0.62} cy={hy + 1.34} r="0.12" fill={SKIN} />
+      <path d={`M${x} ${hy + 0.5} L${x + 0.02} ${hy + 0.34}`} stroke={SKIN} stroke-width="0.16" stroke-linecap="round" />
+      <circle cx={x} cy={hy} r="0.34" fill={SKIN} />
+      <path d={`M${x - 0.34} ${hy - 0.04} C${x - 0.36} ${hy - 0.34} ${x - 0.06} ${hy - 0.44} ${x + 0.16} ${hy - 0.3}
+                C${x + 0.3} ${hy - 0.2} ${x + 0.3} ${hy - 0.08} ${x + 0.26} ${hy - 0.02}
+                C${x + 0.2} ${hy - 0.18} ${x - 0.08} ${hy - 0.24} ${x - 0.34} ${hy - 0.04} Z`} fill="#3f2d1d" />
+      <circle cx={x + 0.16} cy={hy + 0.02} r="0.055" fill="#1c1917" />
+      <path d={`M${x + 0.08} ${hy + 0.18} C${x + 0.16} ${hy + 0.22} ${x + 0.24} ${hy + 0.19} ${x + 0.27} ${hy + 0.13}`}
+        fill="none" stroke="#a9794c" stroke-width="0.045" stroke-linecap="round" />
     </g>
   );
 };
@@ -571,16 +637,45 @@ const Second = ({ train, x, g, dir, t }: { train: boolean; x: number; g: (typeof
           {[0.9, 3.1].map((cx) => <circle key={cx} cx={cx} cy={base - 0.4} r="0.42" fill="#1f2937" />)}
         </g>
       ) : (
-        <g fill="none" stroke-linecap="round">
+        <g>
+          <ellipse cx={L / 2} cy={base + 0.03} rx="1.25" ry="0.13" fill="#0f172a" opacity="0.13" />
+          {/* the wheels, turning as it goes */}
           {[0.5, 1.9].map((cx) => (
             <g key={cx} transform={`translate(${cx} ${base - 0.55}) rotate(${(t * 180) / Math.PI / 0.55})`}>
-              <circle r="0.55" stroke="#1f2937" stroke-width="0.1" />
-              <path d="M-0.5 0 L0.5 0 M0 -0.5 L0 0.5" stroke="#6b7280" stroke-width="0.04" />
+              <circle r="0.55" fill="none" stroke="#1f2937" stroke-width="0.12" />
+              <circle r="0.46" fill="none" stroke="#cbd5e1" stroke-width="0.05" />
+              {[0, 45, 90, 135].map((a) => (
+                <path key={a} d="M-0.44 0 L0.44 0" fill="none" stroke="#9ca3af" stroke-width="0.035" transform={`rotate(${a})`} />
+              ))}
+              <circle r="0.08" fill="#475569" />
             </g>
           ))}
-          <path d={`M0.5 ${base - 0.55} L1.1 ${base - 1.3} L1.9 ${base - 0.55} M1.1 ${base - 1.3} L1.75 ${base - 1.3} L1.9 ${base - 0.55} M1.75 ${base - 1.3} L1.7 ${base - 1.6}`} stroke="#0f766e" stroke-width="0.1" />
-          <path d={`M1.0 ${base - 1.4} L1.2 ${g.secondHead + 0.35} L1.7 ${base - 1.6} M1.0 ${base - 1.4} L1.3 ${base - 0.8}`} stroke="#0f766e" stroke-width="0.22" stroke-linejoin="round" />
+          {/* the frame, the fork, the saddle and the handlebar */}
+          <path
+            d={`M1.2 ${base - 0.55} L0.98 ${base - 1.24} L1.66 ${base - 1.32} L1.2 ${base - 0.55} Z
+                M0.5 ${base - 0.55} L1.2 ${base - 0.55} M0.5 ${base - 0.55} L0.98 ${base - 1.24}`}
+            fill="none" stroke="#0f766e" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round"
+          />
+          <path d={`M1.66 ${base - 1.32} L1.9 ${base - 0.55}`} fill="none" stroke="#0f766e" stroke-width="0.09" stroke-linecap="round" />
+          <path d={`M1.66 ${base - 1.32} L1.67 ${base - 1.5}`} fill="none" stroke="#334155" stroke-width="0.07" stroke-linecap="round" />
+          <path d={`M1.52 ${base - 1.52} L1.74 ${base - 1.48}`} fill="none" stroke="#1f2937" stroke-width="0.09" stroke-linecap="round" />
+          <path d={`M0.84 ${base - 1.3} L1.12 ${base - 1.28}`} fill="none" stroke="#1f2937" stroke-width="0.11" stroke-linecap="round" />
+          {/* the far leg, then the rider: her body, her arm, her near leg and her helmet */}
+          <path d={`M1.0 ${base - 1.26} L1.28 ${base - 0.88} L1.14 ${base - 0.5}`} fill="none" stroke="#115e59" stroke-width="0.19" stroke-linecap="round" stroke-linejoin="round" />
+          <path d={`M0.94 ${base - 1.28} C0.96 ${base - 1.6} ${1.06} ${base - 1.82} ${1.18} ${base - 1.92}
+                    C${1.32} ${base - 1.98} ${1.42} ${base - 1.86} ${1.4} ${base - 1.72}
+                    C${1.36} ${base - 1.54} ${1.22} ${base - 1.36} ${1.18} ${base - 1.26} Z`} fill="#0f766e" />
+          <path d={`M1.3 ${base - 1.82} L1.5 ${base - 1.58} L1.62 ${base - 1.38}`} fill="none" stroke="#14866f" stroke-width="0.17" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="1.64" cy={base - 1.34} r="0.1" fill="#115e59" />
+          <path d={`M1.06 ${base - 1.24} L1.38 ${base - 0.9} L1.24 ${base - 0.52}`} fill="none" stroke="#134e4a" stroke-width="0.2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d={`M1.16 ${base - 0.58} l0.2 0.05 l-0.05 0.15 l-0.22 -0.06 Z`} fill="#1f2937" />
+          <circle cx="1.2" cy={base - 0.55} r="0.1" fill="#475569" />
+          <path d={`M1.22 ${base - 2.0} L1.2 ${g.secondHead + 0.28}`} fill="none" stroke="#e8b98a" stroke-width="0.14" stroke-linecap="round" />
           <circle cx={L / 2} cy={g.secondHead} r="0.3" fill="#f1c27d" />
+          <path d={`M${L / 2 - 0.31} ${g.secondHead + 0.02} C${L / 2 - 0.33} ${g.secondHead - 0.3} ${L / 2 - 0.06} ${g.secondHead - 0.42} ${L / 2 + 0.16} ${g.secondHead - 0.3}
+                    C${L / 2 + 0.3} ${g.secondHead - 0.2} ${L / 2 + 0.32} ${g.secondHead - 0.06} ${L / 2 + 0.3} ${g.secondHead + 0.02} Z`} fill="#f97316" />
+          <path d={`M${L / 2 + 0.3} ${g.secondHead + 0.02} l0.12 0.03`} fill="none" stroke="#f97316" stroke-width="0.08" stroke-linecap="round" />
+          <circle cx={L / 2 + 0.14} cy={g.secondHead + 0.09} r="0.045" fill="#1c1917" />
         </g>
       )}
     </g>
