@@ -23,6 +23,9 @@ export type SceneCallbacks = {
 const SIZE = GRID * CUBE;
 const DEFAULT_CAMERA = new THREE.Vector3(600, 560, 770);
 const TARGET = new THREE.Vector3(0, 60, 0);
+// Framing a build: a little air around it, and never so close that one cube fills the screen.
+const FIT_MARGIN = 1.35;
+const MIN_FIT_RADIUS = CUBE * 3.2;
 const CLICK_DISTANCE = 6; // px: a pointer that moved further dragged the view
 
 export class VoxelScene {
@@ -47,6 +50,7 @@ export class VoxelScene {
   private down: { x: number; y: number; button: number } | null = null;
   private resizeObserver: ResizeObserver;
   private frame = 0;
+  private framed = false; // the first setVoxels frames a build that was already there
   private listeners: [EventTarget, string, EventListener, AddEventListenerOptions?][] = [];
 
   tool: Tool = "add";
@@ -160,8 +164,15 @@ export class VoxelScene {
     return m;
   }
 
-  setVoxels(voxels: Voxel[]) {
+  /**
+   * Show this building. `byCandidate` says the change is one the candidate just made, which never moves the camera;
+   * a building that arrives any other way (a restored answer, a bound response, the solution, a figure to start from)
+   * is framed the first time it comes in, so a small one does not sit as a speck on the plate.
+   */
+  setVoxels(voxels: Voxel[], byCandidate = false) {
     const next = new Map(voxels.map((v) => [key(v.p), v]));
+    const frame = !this.framed && !byCandidate && next.size > 0;
+    if (frame || byCandidate) this.framed = true;
     for (const [k, mesh] of this.cubes) {
       if (!next.has(k)) {
         this.scene.remove(mesh);
@@ -183,6 +194,7 @@ export class VoxelScene {
       }
     }
     this.voxels = next;
+    if (frame) this.fitView(DEFAULT_CAMERA.clone().sub(TARGET));
     this.refreshPreview();
     this.render();
   }
@@ -231,9 +243,38 @@ export class VoxelScene {
     this.controls.update();
   }
 
+  /**
+   * The view back to the front corner, framing what has been built: a small build would otherwise sit as a speck on a
+   * plate of 20 × 20. Without cubes the whole plate is in view (DEFAULT_CAMERA).
+   */
   resetView() {
-    this.controls.target.copy(TARGET);
-    this.camera.position.copy(DEFAULT_CAMERA);
+    this.fitView(DEFAULT_CAMERA.clone().sub(TARGET));
+  }
+
+  /**
+   * Point the camera at the middle of the build and move it far enough back to hold all of it, along `direction`
+   * (the direction it already looks from when none is given). An empty plate keeps the view it comes with.
+   */
+  fitView(direction?: THREE.Vector3) {
+    const box = new THREE.Box3();
+    for (const v of this.voxels.values()) box.expandByPoint(new THREE.Vector3(v.p[0], v.p[1], v.p[2]));
+    const offset = (direction ?? this.camera.position.clone().sub(this.controls.target)).clone().normalize();
+    if (box.isEmpty()) {
+      this.controls.target.copy(TARGET);
+      this.camera.position.copy(TARGET).addScaledVector(offset, DEFAULT_CAMERA.distanceTo(TARGET));
+    } else {
+      box.expandByScalar(CUBE / 2); // the cubes' positions are their middles
+      const target = box.getCenter(new THREE.Vector3());
+      const radius = Math.max((box.getSize(new THREE.Vector3()).length() / 2) * FIT_MARGIN, MIN_FIT_RADIUS);
+      // the narrower of the two fields of view decides, so the build fits across as well as up and down
+      const vertical = (this.camera.fov * Math.PI) / 180;
+      const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * this.camera.aspect);
+      const distance = radius / Math.sin(Math.min(vertical, horizontal) / 2);
+      this.controls.target.copy(target);
+      this.camera.position
+        .copy(target)
+        .addScaledVector(offset, THREE.MathUtils.clamp(distance, this.controls.minDistance, this.controls.maxDistance));
+    }
     this.controls.update();
   }
 

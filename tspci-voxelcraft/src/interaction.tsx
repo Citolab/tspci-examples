@@ -130,8 +130,10 @@ const Interaction = ({ store, colors, preset, texts, readOnly = false, emptyColo
   }, []);
 
   useEffect(() => {
-    sceneRef.current?.setVoxels(voxels);
     const what = announceNext.current;
+    // what the candidate just did; any other change (a restored answer, a bound response, the solution, a figure to
+    // start from) lets the view frame the building
+    sceneRef.current?.setVoxels(voxels, what !== null);
     announceNext.current = null;
     if (what === "added") setMessage(texts.added(voxels.length));
     else if (what === "removed") setMessage(texts.removed(voxels.length));
