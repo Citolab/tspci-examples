@@ -402,3 +402,8 @@ export const AuthoringDutch: StoryObj<AuthoringArgs> = {
 
 /** Without a test, to try by hand (also with a finger on a tablet). */
 export const ToTry: Story = { name: "Timeline, to try" };
+
+/** The picture in the readme (example.png): five of the six events placed, the sixth still to go. */
+export const Example: Story = {
+  args: { boundTo: { RESPONSE: { record: [{ name: "placements", base: { string: '{"e1":1566,"e2":1648,"e3":1789,"e4":1840,"e5":1946}' } }] } } },
+};

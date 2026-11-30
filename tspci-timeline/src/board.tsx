@@ -12,7 +12,7 @@ const CARD_W = 150;
 const LANE_H = 64;
 const CARD_H = 50;
 const AXIS_H = 40;
-const BAND_H = 26;
+const BAND_H = 38; // room for a period's name on more than one line, so a long one is not cut off
 const TOP = 10;
 /** Okabe–Ito: colours that stay apart with every kind of colour blindness; the bands also carry a number and a name. */
 export const BAND_COLORS = ["#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7", "#999999"];
@@ -445,6 +445,11 @@ const Board = ({
           const color = BAND_COLORS[t.periods.indexOf(p) % BAND_COLORS.length];
           const hot = t.mode === "period" && dragValue === p.id;
           const name = `${t.periods.indexOf(p) + 1} · ${p.label}`;
+          // a narrow band holds its name in smaller type over three lines, a wide one in the normal size over two
+          const narrow = right - left < 125;
+          const label = narrow
+            ? "line-clamp-3 px-1 py-0.5 text-[10px] leading-[1.1]"
+            : "line-clamp-2 px-1.5 py-1 text-[11.5px] leading-[1.15]";
           return (
             <div key={p.id} aria-hidden="true" data-period={p.id} className="absolute top-0 border-l border-slate-400/60"
               style={{
@@ -453,9 +458,10 @@ const Board = ({
                 backgroundImage: i % 2 ? `repeating-linear-gradient(135deg, ${color}33 0 2px, transparent 2px 9px)` : undefined,
                 outline: hot ? `2px solid ${color}` : undefined, outlineOffset: "-2px",
               }}>
-              <span className="absolute bottom-0 left-0 right-0 truncate px-1.5 py-1 text-[11.5px] font-medium text-slate-800" title={name}
+              {/* the name over more than one line; a band too narrow even for that keeps only its number */}
+              <span className={`absolute bottom-0 left-0 right-0 font-medium break-words text-slate-800 ${label}`} title={name}
                 style={{ height: `${BAND_H}px`, borderTop: `3px solid ${color}` }}>
-                {right - left > 70 ? name : right - left > 18 ? String(t.periods.indexOf(p) + 1) : ""}
+                {right - left > 46 ? name : right - left > 18 ? String(t.periods.indexOf(p) + 1) : ""}
               </span>
             </div>
           );
