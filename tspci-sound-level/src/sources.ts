@@ -50,13 +50,18 @@ export const SOURCE_SVG: Record<string, string> = {
     <ellipse cx="52" cy="22" rx="3" ry="18" fill="#b91c1c"/>`),
 };
 
-/** The listener: a head turned towards the source, with the ear marked. */
+/** The listener: head, shoulders and an arm, turned so that the marked ear is towards the source. */
 export const LISTENER_SVG = svg(`
-  <path d="M14 62c0-12 8-20 18-20s18 8 18 20z" fill="#0d9488"/>
-  <circle cx="32" cy="24" r="15" fill="#fcd9b6"/>
-  <path d="M17 22c0-10 7-16 15-16s15 6 15 14c-6-4-12-5-18-4-5 1-9 3-12 6z" fill="#3f3f46"/>
-  <ellipse cx="22" cy="26" rx="3.6" ry="5" fill="#f4b88a"/>
-  <path d="M21 23.5q2.4 2.5 0 5" fill="none" stroke="#c2410c" stroke-width="1.2"/>
-  <circle cx="34" cy="25" r="1.6" fill="#1c1917"/>`);
+  <path d="M13 64c0-11 3-18 9-21 3-1.6 6-2.4 10-2.4s7 .8 10 2.4c6 3 9 10 9 21z" fill="#0d9488"/>
+  <path d="M41 45c5 3 7 10 7 19h-6c0-7-1-12-4-15z" fill="#0b766c"/>
+  <path d="M26 43q6 4.5 12 0" fill="none" stroke="#0b766c" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M28 36h8v8h-8z" fill="#efc094"/>
+  <circle cx="32" cy="24" r="14" fill="#fcd9b6"/>
+  <path d="M18 23c0-9 6-16 14-16 7 0 12 4 13 9-5-3-11-4-17-2-4 1.5-8 4.5-10 9z" fill="#3f3f46"/>
+  <path d="M45 24.5q3.2 2.6 0 5.2" fill="#fcd9b6"/>
+  <ellipse cx="19.5" cy="27" rx="3.6" ry="4.8" fill="#f4b88a"/>
+  <path d="M19 24.8q2.3 2.2 0 4.6" fill="none" stroke="#c2410c" stroke-width="1.1" stroke-linecap="round"/>
+  <circle cx="38" cy="23" r="1.7" fill="#1c1917"/>
+  <path d="M38.5 32.5q3 2.2 5.5 0" fill="none" stroke="#c2410c" stroke-width="1.2" stroke-linecap="round"/>`);
 
 export const svgDataUrl = (markup: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
