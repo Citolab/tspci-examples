@@ -22,11 +22,11 @@ const Interaction = ({ config, store, readOnly }: Props) => {
   // qti-text-entry-interaction: the clock then stands in for an image, without a field of its own.
 
   return (
-    <div>
-      {config.title && <h2 className="text-xl font-semibold tracking-tight">{config.title}</h2>}
-      {config.question && <p className="text-slate-600">{config.question}</p>}
+    <div className="font-sans text-slate-900">
+      {config.title && <h2 className="m-0 text-xl font-semibold tracking-tight">{config.title}</h2>}
+      {config.question && <p className="mt-1 mb-0 text-slate-600">{config.question}</p>}
       {/* A column with its children centred: mx-auto on a div without a width does nothing (it is already full width). */}
-      <div className="my-[5em] flex flex-col items-center">
+      <div className="my-6 flex flex-col items-center">
         {config.typeOfClock === "analog"
           ? <AnalogClock config={config} store={store} readOnly={readOnly} />
           : <DigitalClock config={config} store={store} readOnly={readOnly}></DigitalClock>

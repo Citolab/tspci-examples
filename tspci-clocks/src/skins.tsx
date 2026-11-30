@@ -202,9 +202,9 @@ export function analogLook(settings: LookSettings) {
 }
 
 // ---- the drawn analog clock: an SVG of 200 by 200 with the centre at 0,0, so a hand of reach r is r * 200 long
-// (the same reach as the hand images, so pickHand grabs them the same way)
+// (drawnReach, which the pointer grabs within the same reach as the hand images: see hands.tsx)
 
-const len = (hand: HandName) => HANDS[hand].reach * 200;
+const len = (hand: HandName) => HANDS[hand].drawnReach * 200;
 
 /** A point at `angle` degrees clockwise from 12 and `r` from the centre. */
 const at = (angle: number, r: number) => {

@@ -5,13 +5,23 @@ import ShortHand from "./img/shorthand.png";
 import configProps from "./config.json";
 /**
  * Hand images, measured in pixels: the image size, the centre of the round knob at the bottom (the pivot) and the tip.
- * `reach` is how far the tip reaches from the clock centre, as a fraction of the clock face's width.
+ * `reach` is how far the tip reaches from the clock centre, as a fraction of the clock face's width; `slim` squeezes
+ * the image sideways.
+ *
+ * The two hands have to be told apart at a glance, which on a classic face can only be their shape: the long hand runs
+ * out to the minute ticks, so a candidate can read the minute off its tip, and is squeezed to little over half its
+ * width; the short hand stops well inside the numerals and keeps its full width. Long and thin against short and
+ * broad, as on a real clock.
+ *
+ * `drawnReach` is the same for a hand that is drawn instead of an image (skins.tsx): the minute ticks of the drawn
+ * faces sit a little further in than those of the picture (img/clockface.png), so a drawn long hand is a little
+ * shorter. Both are within the reach the pointer grabs a hand by (pickHand).
  */
 type PropTypes = PciProperties<typeof configProps>;
 
 export const HANDS = {
-  long: { src: LongHand, width: 169, height: 547, pivotX: 85, pivotY: 503, tipY: 41, reach: 0.4 },
-  short: { src: ShortHand, width: 154, height: 410, pivotX: 77, pivotY: 376, tipY: 27, reach: 0.28 },
+  long: { src: LongHand, width: 169, height: 547, pivotX: 85, pivotY: 503, tipY: 41, reach: 0.447, slim: 0.6, drawnReach: 0.4 },
+  short: { src: ShortHand, width: 154, height: 410, pivotX: 77, pivotY: 376, tipY: 27, reach: 0.28, slim: 1, drawnReach: 0.28 },
 };
 
 export type HandName = keyof typeof HANDS;
@@ -23,7 +33,7 @@ export type HandName = keyof typeof HANDS;
 export const Hand = ({ name, angle, color }: { name: HandName; angle: number; color?: string | null }) => {
   const hand = HANDS[name];
   const height = (hand.reach * hand.height) / (hand.pivotY - hand.tipY); // fraction of the face
-  const width = (height * hand.width) / hand.height;
+  const width = ((height * hand.width) / hand.height) * hand.slim;
   const originX = hand.pivotX / hand.width;
   const originY = hand.pivotY / hand.height;
   // The clock face handles the pointer (see pickHand), so the transparent corners of the image do not get in the way.

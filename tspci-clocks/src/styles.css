@@ -27,4 +27,6 @@
 
 @theme {
   --font-digital: "DigitTech", monospace;
+  /* `all: initial` on the host leaves the browser's default font, a serif: the interaction asks for this one. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }

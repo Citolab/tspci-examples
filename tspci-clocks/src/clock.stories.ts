@@ -799,3 +799,6 @@ export const AuthoringModeDutch: StoryObj<AuthoringArgs> = {
     expect(instance.getProperties()).toEqual({ ...OWN_LOOK, typeOfClock: "digital", skin: "lcd", font: "mono" });
   },
 };
+
+/** The picture in the readme (example.png): the classic clock as it comes, in a narrow item. */
+export const Example: Story = { args: { width: 560 } };
