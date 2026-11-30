@@ -254,7 +254,7 @@ export const BoundResponse: Story = {
 };
 
 export const Solution: Story = {
-  args: { status: "solution", properties: { models: DIVIDE } },
+  args: { status: "solution", properties: { models: DIVIDE, prompt: "Divide the bar so that you can shade 5/12, then shade 5/12." } },
   play: async ({ canvasElement }) => {
     const { canvas, pci } = await openPci(canvasElement);
     await waitFor(() => expect(canvas.getByTestId("svg-0")).toHaveAttribute("data-parts", "12"));
