@@ -456,19 +456,90 @@ const Motorbike = ({ x, t }: { x: number; t: number }) => (
   </g>
 );
 
+/**
+ * The bystander of the train scene: a cow in the field, her body side on and her head turned towards us. The middle
+ * of her head is the observer's point (x, bystanderHead), because that is the point whose trajectory the candidate
+ * can trace; the rest is built on the line she stands on (bystanderBase). `u(h)` is a height above her hooves,
+ * `p(dx, dy)` a point of her head, from the middle of her face.
+ */
 const Cow = ({ x, g }: { x: number; g: (typeof GEOMETRY)["train"] }) => {
   const base = g.bystanderBase;
+  const u = (h: number) => base - h;
+  const face = base - g.bystanderHead; // how high her head is: her back comes just under it
+  const back = face + 0.12;
+  const belly = face - 0.76;
+  const p = (dx: number, dy: number) => `${x + dx} ${g.bystanderHead + dy}`;
+  const COAT = "#fdfdfc";
+  const SHADE = "#d9d5d1"; // her far legs
+  const PATCH = "#2f2b28";
+  const PINK = "#f3b9bb";
+  /** A leg: short and sturdy, with a hoof; the far ones in shade. */
+  const leg = (lx: number, far: boolean) => (
+    <g key={`${lx}-${far}`}>
+      <path d={`M${lx - 0.13} ${u(belly + 0.1)} L${lx + 0.13} ${u(belly + 0.1)} L${lx + 0.12} ${u(0.1)} L${lx - 0.12} ${u(0.1)} Z`} fill={far ? SHADE : COAT} />
+      <path d={`M${lx - 0.145} ${u(0.16)} h0.29 a0.05 0.05 0 0 1 0.05 0.05 v0.06 a0.05 0.05 0 0 1 -0.05 0.05 h-0.29 a0.05 0.05 0 0 1 -0.05 -0.05 v-0.06 a0.05 0.05 0 0 1 0.05 -0.05 Z`}
+        fill={far ? "#4a4541" : PATCH} />
+    </g>
+  );
+
   return (
     <g>
-      {[-2.2, -1.8, -0.9, -0.5].map((lx) => <rect key={lx} x={x + lx} y={base - 0.9} width="0.18" height="0.9" fill="#44403c" />)}
-      <ellipse cx={x - 1.35} cy={base - 1.2} rx="1.15" ry="0.55" fill="#fafaf9" stroke="#44403c" stroke-width="0.05" />
-      <ellipse cx={x - 1.7} cy={base - 1.3} rx="0.35" ry="0.25" fill="#44403c" />
-      <ellipse cx={x - 0.9} cy={base - 1.05} rx="0.25" ry="0.2" fill="#44403c" />
-      <path d={`M${x - 0.35} ${base - 1.5} L${x - 0.1} ${g.bystanderHead + 0.1}`} stroke="#fafaf9" stroke-width="0.35" />
-      <ellipse cx={x} cy={g.bystanderHead} rx="0.42" ry="0.3" fill="#fafaf9" stroke="#44403c" stroke-width="0.05" />
-      <ellipse cx={x + 0.3} cy={g.bystanderHead + 0.08} rx="0.2" ry="0.17" fill="#fda4af" />
-      <circle cx={x - 0.05} cy={g.bystanderHead - 0.08} r="0.06" fill="#0f172a" />
-      <path d={`M${x - 0.3} ${g.bystanderHead - 0.25} l-0.2 -0.15`} stroke="#44403c" stroke-width="0.08" />
+      <ellipse cx={x - 1.15} cy={base} rx="1.2" ry="0.12" fill="#0f172a" opacity="0.13" />
+      {leg(x - 1.74, true)}
+      {leg(x - 0.88, true)}
+      {/* her tail, with its tuft */}
+      <path d={`M${x - 1.94} ${u(back - 0.1)} C${x - 2.24} ${u(back - 0.3)} ${x - 2.26} ${u(0.8)} ${x - 2.18} ${u(0.54)}`}
+        fill="none" stroke={COAT} stroke-width="0.12" stroke-linecap="round" />
+      <path d={`M${x - 2.2} ${u(0.6)} C${x - 2.32} ${u(0.42)} ${x - 2.22} ${u(0.22)} ${x - 2.12} ${u(0.34)} C${x - 2.07} ${u(0.46)} ${x - 2.12} ${u(0.58)} ${x - 2.2} ${u(0.6)} Z`} fill={PATCH} />
+      {/* her body: a barrel, her chest tucked behind her head */}
+      <path
+        d={`M${x - 2.0} ${u(back - 0.12)} C${x - 2.06} ${u(back + 0.08)} ${x - 1.76} ${u(back + 0.16)} ${x - 1.4} ${u(back + 0.14)}
+            C${x - 1.0} ${u(back + 0.12)} ${x - 0.56} ${u(back + 0.02)} ${x - 0.46} ${u(back - 0.2)}
+            C${x - 0.38} ${u(belly + 0.48)} ${x - 0.5} ${u(belly + 0.08)} ${x - 0.74} ${u(belly)}
+            C${x - 1.12} ${u(belly - 0.1)} ${x - 1.66} ${u(belly - 0.08)} ${x - 1.86} ${u(belly + 0.06)}
+            C${x - 2.08} ${u(belly + 0.22)} ${x - 2.08} ${u(back - 0.36)} ${x - 2.0} ${u(back - 0.12)} Z`}
+        fill={COAT}
+      />
+      {/* her markings, well inside her outline */}
+      <path d={`M${x - 1.88} ${u(back - 0.04)} C${x - 2.02} ${u(back - 0.36)} ${x - 1.94} ${u(belly + 0.28)} ${x - 1.7} ${u(belly + 0.2)}
+            C${x - 1.48} ${u(belly + 0.34)} ${x - 1.5} ${u(back - 0.1)} ${x - 1.64} ${u(back + 0.08)} C${x - 1.76} ${u(back + 0.14)} ${x - 1.82} ${u(back + 0.08)} ${x - 1.88} ${u(back - 0.04)} Z`} fill={PATCH} />
+      <path d={`M${x - 1.26} ${u(belly + 0.18)} C${x - 1.08} ${u(belly + 0.04)} ${x - 0.9} ${u(belly + 0.14)} ${x - 0.88} ${u(belly + 0.38)}
+            C${x - 0.88} ${u(belly + 0.6)} ${x - 1.1} ${u(belly + 0.72)} ${x - 1.3} ${u(belly + 0.6)} C${x - 1.44} ${u(belly + 0.46)} ${x - 1.44} ${u(belly + 0.3)} ${x - 1.34} ${u(belly + 0.18)} Z`} fill={PATCH} />
+      <path d={`M${x - 1.6} ${u(back + 0.1)} C${x - 1.5} ${u(back + 0.2)} ${x - 1.44} ${u(back + 0.18)} ${x - 1.42} ${u(back + 0.04)}
+            C${x - 1.52} ${u(back - 0.06)} ${x - 1.66} ${u(back - 0.02)} ${x - 1.72} ${u(back + 0.1)} Z`} fill={PATCH} />
+      {/* her udder, and the shade under her belly */}
+      <path d={`M${x - 1.8} ${u(belly + 0.08)} C${x - 1.6} ${u(belly - 0.28)} ${x - 1.34} ${u(belly - 0.24)} ${x - 1.32} ${u(belly + 0.04)} Z`} fill={PINK} />
+      <path d={`M${x - 1.88} ${u(belly + 0.04)} C${x - 1.54} ${u(belly - 0.1)} ${x - 1.08} ${u(belly - 0.1)} ${x - 0.78} ${u(belly + 0.04)}
+            L${x - 0.82} ${u(belly - 0.04)} C${x - 1.14} ${u(belly - 0.18)} ${x - 1.58} ${u(belly - 0.18)} ${x - 1.9} ${u(belly - 0.04)} Z`} fill="#eceae8" />
+      {leg(x - 1.54, false)}
+      {leg(x - 0.68, false)}
+      {/* her ears and her horns, behind her head */}
+      <path d={`M${p(-0.34, -0.2)} C${p(-0.56, -0.36)} ${p(-0.8, -0.34)} ${p(-0.82, -0.22)} C${p(-0.82, -0.08)} ${p(-0.56, -0.02)} ${p(-0.34, -0.1)} Z`} fill={COAT} />
+      <path d={`M${p(-0.44, -0.19)} C${p(-0.6, -0.26)} ${p(-0.74, -0.25)} ${p(-0.75, -0.19)} C${p(-0.74, -0.12)} ${p(-0.58, -0.09)} ${p(-0.44, -0.15)} Z`} fill={PINK} />
+      <path d={`M${p(0.34, -0.2)} C${p(0.56, -0.36)} ${p(0.8, -0.34)} ${p(0.82, -0.22)} C${p(0.82, -0.08)} ${p(0.56, -0.02)} ${p(0.34, -0.1)} Z`} fill={COAT} />
+      <path d={`M${p(0.44, -0.19)} C${p(0.6, -0.26)} ${p(0.74, -0.25)} ${p(0.75, -0.19)} C${p(0.74, -0.12)} ${p(0.58, -0.09)} ${p(0.44, -0.15)} Z`} fill="#e7a9ac" />
+      <g fill="#eae0c9">
+        <path d={`M${p(-0.26, -0.42)} C${p(-0.36, -0.56)} ${p(-0.34, -0.68)} ${p(-0.24, -0.7)} C${p(-0.18, -0.62)} ${p(-0.16, -0.5)} ${p(-0.14, -0.44)} Z`} />
+        <path d={`M${p(0.26, -0.42)} C${p(0.36, -0.56)} ${p(0.34, -0.68)} ${p(0.24, -0.7)} C${p(0.18, -0.62)} ${p(0.16, -0.5)} ${p(0.14, -0.44)} Z`} />
+      </g>
+      {/* her head, turned towards us */}
+      <path
+        d={`M${p(-0.42, -0.1)} C${p(-0.44, -0.34)} ${p(-0.26, -0.48)} ${p(0.0, -0.48)}
+            C${p(0.26, -0.48)} ${p(0.44, -0.34)} ${p(0.42, -0.1)}
+            C${p(0.4, 0.14)} ${p(0.28, 0.36)} ${p(0.0, 0.38)}
+            C${p(-0.28, 0.36)} ${p(-0.4, 0.14)} ${p(-0.42, -0.1)} Z`}
+        fill={COAT}
+      />
+      {/* a patch over one eye, her muzzle with its nostrils, her mouth and her eyes */}
+      <path d={`M${p(-0.4, -0.16)} C${p(-0.4, -0.38)} ${p(-0.2, -0.44)} ${p(-0.06, -0.36)} C${p(-0.04, -0.2)} ${p(-0.14, -0.06)} ${p(-0.3, -0.06)} C${p(-0.38, -0.08)} ${p(-0.4, -0.12)} ${p(-0.4, -0.16)} Z`} fill={PATCH} />
+      <ellipse cx={x} cy={g.bystanderHead + 0.2} rx="0.29" ry="0.19" fill={PINK} />
+      <ellipse cx={x - 0.11} cy={g.bystanderHead + 0.17} rx="0.045" ry="0.06" fill="#9c7276" />
+      <ellipse cx={x + 0.11} cy={g.bystanderHead + 0.17} rx="0.045" ry="0.06" fill="#9c7276" />
+      <path d={`M${p(-0.07, 0.3)} C${p(0.0, 0.34)} ${p(0.07, 0.34)} ${p(0.11, 0.29)}`} fill="none" stroke="#9c7276" stroke-width="0.035" stroke-linecap="round" />
+      <ellipse cx={x - 0.19} cy={g.bystanderHead - 0.17} rx="0.085" ry="0.1" fill="#1c1917" />
+      <ellipse cx={x + 0.19} cy={g.bystanderHead - 0.17} rx="0.085" ry="0.1" fill="#1c1917" />
+      <circle cx={x - 0.22} cy={g.bystanderHead - 0.2} r="0.03" fill={COAT} />
+      <circle cx={x + 0.16} cy={g.bystanderHead - 0.2} r="0.03" fill={COAT} />
     </g>
   );
 };

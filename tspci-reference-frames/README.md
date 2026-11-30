@@ -13,7 +13,7 @@ for the passenger. Optionally the candidate answers questions about it ("what do
 "for Zoé, Marc moves / is at rest"), which the PCI scores. Made with [tspci](https://github.com/Citolab/tspci).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Citolab/tspci-examples/main/tspci-reference-frames/example.png" alt="A green train on a track among trees and a fence; a red ladybird on the rim of the rear wheel has drawn red arches behind it, a blue one sits on the axle; below, Play and step buttons, a time slider at 1.38 turns of the wheel, the points of view (the cow, the passenger), checkboxes for the trajectories and two questions with drawn shapes to choose from" width="560">
+  <img src="https://raw.githubusercontent.com/Citolab/tspci-examples/main/tspci-reference-frames/example.png" alt="A green train on a track among trees and a fence has just passed a black-and-white cow in the field; a red ladybird on the rim of the rear wheel has drawn red arches behind it, a blue one sits on the axle; below, Play and step buttons, a time slider at 2.00 turns of the wheel, the points of view (the cow, the passenger), checkboxes for the trajectories and two questions with drawn shapes to choose from" width="560">
 </p>
 
 ## Source and licence

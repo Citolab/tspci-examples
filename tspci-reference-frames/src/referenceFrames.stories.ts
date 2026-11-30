@@ -19,6 +19,8 @@ type Story = StoryObj<PciArgs>;
 const PROMPT = "Watch the train from the cow's point of view and from the passenger's. What does the trajectory of the red ladybird look like?";
 const Q_GROUND = "What does the trajectory of the red ladybird look like for the cow?";
 const Q_TRAIN = "What does the trajectory of the red ladybird look like for the passenger in the train?";
+/** One turn of the wheel, in seconds (the run is two of them). */
+const TURNS = 2 * Math.PI;
 
 /** The fields of the record response, by name. */
 const fields = (mounted: MountedPci) => {
@@ -297,6 +299,23 @@ export const Solution: Story = {
     expect(option(canvas, Q_TRAIN, "A circle")).toBeChecked();
     expect(option(canvas, "For the passenger in the train, the passenger…", "is at rest")).toBeChecked();
     expect(option(canvas, Q_TRAIN, "A circle")).toBeDisabled();
+  },
+};
+
+/** At the end of the run: the arches the red ladybird drew, and the cow the train has just passed (example.png). */
+export const Example: Story = {
+  args: {
+    width: 900,
+    state: JSON.stringify({
+      state: { frame: "ground", traced: ["rim"], time: 2 * TURNS, rate: 1, seen: ["ground:", "ground:rim"], answers: {} },
+      log: [],
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const { canvas } = await openPci(canvasElement);
+    expect(canvas.getByTestId("turns")).toHaveTextContent("2.00 turns of the wheel");
+    expect(canvas.getByRole("radio", { name: "The Earth's frame: the cow in the field" })).toBeChecked();
+    expect(canvas.getByTestId("traces").querySelector('[data-trace="rim"]')).toBeInTheDocument();
   },
 };
 
